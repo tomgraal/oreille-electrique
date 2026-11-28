@@ -172,10 +172,30 @@ const levelUnlocked = l => UNLOCK_ALL || (worldUnlocked(l.world) && (l.n === 0 |
 /* ---------- Moteur audio : guitare électrique en son clair ---------- */
 
 const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-const LOW = 40, HIGH = 84; // échantillons Mi2 → Do6
+const LOW = 40, HIGH = 84; // échantillons guitare Mi2 → Do6
+const BANKS = { guitar: { lo: 40, hi: 84, dir: 'sons' }, piano: { lo: 36, hi: 96, dir: 'sons-piano' } };
 
 const Amp = {
-  ctx: null, buffers: {}, voices: new Set(),
+  ctx: null, banks: { guitar: {}, piano: {} }, inst: 'guitar', voices: new Set(),
+  get buffers() { return this.banks[this.inst]; },
+
+  async loadBank(inst, onProgress = () => {}) {
+    const B = BANKS[inst], bank = this.banks[inst], c = this.ctx;
+    const midis = []; for (let m = B.lo; m <= B.hi; m++) if (!bank[m]) midis.push(m);
+    let done = 0;
+    await Promise.all(midis.map(async m => {
+      const r = await fetch(`${B.dir}/${m}.mp3`);
+      if (!r.ok) throw new Error(`son ${m} introuvable`);
+      const ab = await r.arrayBuffer();
+      bank[m] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+      onProgress(++done / midis.length);
+    }));
+  },
+
+  async setInstrument(inst, onProgress) {
+    await this.loadBank(inst, onProgress);
+    this.inst = inst;
+  },
 
   // iOS : à appeler pendant le toucher. Fait passer la session audio en mode « lecture »
   // (sinon l'interrupteur silencieux de l'iPhone coupe tout) et réveille le contexte audio.
@@ -212,15 +232,8 @@ const Amp = {
     air.connect(comp); air.connect(verb); verb.connect(wet); wet.connect(comp);
     comp.connect(this.out); this.out.connect(c.destination);
 
-    const midis = []; for (let m = LOW; m <= HIGH; m++) midis.push(m);
-    let done = 0;
-    await Promise.all(midis.map(async m => {
-      const r = await fetch(`sons/${m}.mp3`);
-      if (!r.ok) throw new Error(`son ${m} introuvable`);
-      const ab = await r.arrayBuffer();
-      this.buffers[m] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
-      onProgress(++done / midis.length);
-    }));
+    const inst = state.instrument === 'piano' ? 'piano' : 'guitar';
+    await this.setInstrument(inst, onProgress);
     this.ready = true;
   },
 
@@ -239,7 +252,7 @@ const Amp = {
 
   note(midi, when = 0, dur = 2.4, vel = 0.8) {
     const c = this.ctx, t = Math.max(when, c.currentTime);
-    const s = Math.min(HIGH, Math.max(LOW, midi));
+    const B = BANKS[this.inst], s = Math.min(B.hi, Math.max(B.lo, midi));
     const src = c.createBufferSource();
     src.buffer = this.buffers[s];
     src.playbackRate.value = Math.pow(2, (midi - s) / 12);
@@ -254,6 +267,7 @@ const Amp = {
   },
 
   strum(notes, when = 0, dur = 2.6, spacing = 0.024, vel = 0.62) {
+    if (this.inst === 'piano') { spacing = Math.min(spacing, 0.004); vel *= 0.9; } // accord plaqué
     notes.forEach((m, i) => this.note(m, when + i * spacing, dur - i * spacing, vel * (1 - i * 0.03)));
   },
 
@@ -431,7 +445,7 @@ function renderHome() {
         <img src="icon.svg" alt="">
         <div><h1>L'Oreille <span>Électrique</span></h1><p>Entraîne ton oreille, un accord à la fois.</p></div>
       </div>
-      ${UNLOCK_ALL ? '<span class="badge test-badge">🔓 Mode test</span>' : ''}
+      <div class="top-right">${UNLOCK_ALL ? '<span class="badge test-badge">🔓 Mode test</span>' : ''}${instrumentToggleHTML()}</div>
     </header>
     <div class="stats">
       <div class="stat">
@@ -443,7 +457,7 @@ function renderHome() {
     </div>
     <button class="lab-card" id="openlab">
       <span class="lab-ico">${ICON.neck}</span>
-      <span class="lab-txt"><b>Atelier du manche</b><span>Intervalles et gammes (pentas, blues, modes) à voir et à écouter sur la guitare. Sans score, sans vies.</span></span>
+      <span class="lab-txt"><b>${isPiano() ? 'Atelier du clavier' : 'Atelier du manche'}</b><span>Intervalles et gammes (pentas, blues, modes) à voir et à écouter ${isPiano() ? 'au piano' : 'sur la guitare'}. Sans score, sans vies.</span></span>
       <span class="lab-arrow">→</span>
     </button>
     <button class="lab-card" id="openharmo">
@@ -476,13 +490,14 @@ function renderHome() {
       </section>`;
     }).join('')}
     <footer class="credits">
-      Sons : guitare électrique claire du soundfont FluidR3 GM (Frank Wen, licence MIT),
+      Sons : guitare électrique claire et piano à queue du soundfont FluidR3 GM (Frank Wen, licence MIT),
       via <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener">midi-js-soundfonts</a>.<br>
       Ta progression est enregistrée dans ce navigateur. <button id="reset">Tout remettre à zéro</button>
     </footer>`;
 
   $$('#home [data-level]').forEach(b => b.addEventListener('click', () => startLevel(LEVELS[b.dataset.level])));
   $('#openlab').addEventListener('click', openLab);
+  bindInstrumentToggle(renderHome);
   $('#openharmo').addEventListener('click', () => openHarmo());
   $('#reset').addEventListener('click', () => {
     if (!confirm('Effacer toute ta progression ?')) return;
@@ -542,7 +557,7 @@ function renderIntro() {
   const l = G.level, type = l.world.type;
   const what = type === 'interval'
     ? (l.dir === 'mix' ? 'Montants, descendants ou joués ensemble : tout y passe.' : `Intervalles ${({ up: 'montants', down: 'descendants', harm: 'joués ensemble' })[l.dir]}.`)
-    : type === 'chord' ? 'Chaque accord est gratté sur une guitare en son clair.'
+    : type === 'chord' ? (isPiano() ? 'Chaque accord est joué au piano.' : 'Chaque accord est gratté sur une guitare en son clair.')
       : 'Tu entendras d’abord la cadence I–IV–V–I, puis l’accord à reconnaître.';
   $('#prompt').innerHTML = `<b>Échauffement.</b> Touche chaque réponse pour l’écouter. ${what}`;
   $$('#options .opt').forEach(b => b.classList.remove('heard'));
@@ -775,8 +790,9 @@ function renderLab() {
     <header class="top">
       <div class="brand">
         <button class="icon-btn" id="labback" aria-label="Retour">←</button>
-        <div><h1>Atelier du manche</h1><p>${isInt ? 'Choisis un intervalle, puis touche une case du manche.' : 'Choisis une gamme, une tonalité et une position.'}</p></div>
+        <div><h1>${isPiano() ? 'Atelier du clavier' : 'Atelier du manche'}</h1><p>${isInt ? (isPiano() ? 'Choisis un intervalle, puis touche une touche du clavier.' : 'Choisis un intervalle, puis touche une case du manche.') : (isPiano() ? 'Choisis une gamme et une tonalité.' : 'Choisis une gamme, une tonalité et une position.')}</p></div>
       </div>
+      ${instrumentToggleHTML()}
     </header>
     <div class="tabs" role="tablist">
       <button role="tab" data-mode="int" class="${isInt ? 'on' : ''}">Intervalles</button>
@@ -797,6 +813,7 @@ function renderLab() {
     <div class="lab-info" id="labinfo"></div>`;
 
   $('#labback').addEventListener('click', () => { Amp.stopAll(); stopScaleAnim(); renderHome(); show('home'); });
+  bindInstrumentToggle(renderLab);
   $$('.tabs [data-mode]').forEach(b => b.addEventListener('click', () => {
     if (LAB.mode === b.dataset.mode) return;
     Amp.stopAll(); stopScaleAnim();
@@ -820,6 +837,8 @@ function renderLab() {
 }
 
 function drawNeck() {
+  if (isPiano()) return drawKeyboard();
+  $('#neck').classList.remove('piano');
   const { W, H } = NECK, x0 = NECK.nut;
   const yTop = stringY(0) - 14, yBot = stringY(5) + 14;
   let g = `
@@ -863,6 +882,8 @@ function drawNeck() {
 
 function labTargets() {
   if (!LAB.sel) return null;
+  if (isPiano()) return LAB.sel.m === undefined ? null : pianoTargets();
+  if (LAB.sel.s === undefined) return null;
   const { s, f } = LAB.sel;
   const a = TUNING[s] + f;
   const b = a + (LAB.dir === 'up' ? 1 : -1) * INTERVALS[LAB.key].s;
@@ -884,6 +905,7 @@ function drawDots() {
   const t = labTargets(), g = $('#dots');
   if (!g) return;
   if (!t) { g.innerHTML = ''; return; }
+  if (isPiano()) return drawPianoIntervalDots(t);
   let h = '';
   t.pos.forEach((p, i) => { h += dot(p, i === 0 ? 'target' : 'alt', noteName(t.b)); });
   h += dot(LAB.sel, 'root', noteName(t.a));
@@ -913,7 +935,7 @@ function updateLab(play) {
   const info = $('#labinfo'), I = INTERVALS[LAB.key];
   const t = labTargets();
   if (!t) {
-    info.innerHTML = `<div class="lab-empty"><b>${I.name}</b> (${I.s} demi-ton${I.s > 1 ? 's' : ''}) — touche une case du manche pour placer la première note.</div>`;
+    info.innerHTML = `<div class="lab-empty"><b>${I.name}</b> (${I.s} demi-ton${I.s > 1 ? 's' : ''}) — touche ${isPiano() ? 'une touche du clavier' : 'une case du manche'} pour placer la première note.</div>`;
     return;
   }
   const where = p => `corde de ${STRING_NAMES[p.s]}, ${p.f === 0 ? 'à vide' : 'case ' + p.f}`;
@@ -922,8 +944,8 @@ function updateLab(play) {
     <div class="lab-notes">
       <span class="pill root">${noteName(t.a)}</span><span class="lab-arrow2">${LAB.dir === 'up' ? '↗' : '↘'} ${I.name}</span><span class="pill target">${noteName(t.b)}</span>
     </div>
-    <p class="lab-where">${noteName(t.a)} : ${where(LAB.sel)}${best ? ` → ${noteName(t.b)} : ${where(best)} <em>(${shapeText(LAB.sel, best)})</em>` : ' → <em>cette note sort du manche, choisis une note plus ' + (LAB.dir === 'up' ? 'grave' : 'aiguë') + '.</em>'}</p>
-    ${t.pos.length > 1 ? `<p class="lab-alt">Autres positions de ce ${noteName(t.b)} : ${t.pos.slice(1).map(where).join(' · ')}</p>` : ''}
+    <p class="lab-where">${isPiano() ? pianoWhereHTML(t) : `${noteName(t.a)} : ${where(LAB.sel)}`}${isPiano() ? '' : best ? ` → ${noteName(t.b)} : ${where(best)} <em>(${shapeText(LAB.sel, best)})</em>` : ' → <em>cette note sort du manche, choisis une note plus ' + (LAB.dir === 'up' ? 'grave' : 'aiguë') + '.</em>'}</p>
+    ${!isPiano() && t.pos.length > 1 ? `<p class="lab-alt">Autres positions de ce ${noteName(t.b)} : ${t.pos.slice(1).map(where).join(' · ')}</p>` : ''}
     <div class="lab-actions">
       <button class="btn primary" id="labplay">▶ Rejouer</button>
       <button class="btn" id="labtog">⇅ Ensemble</button>
@@ -981,6 +1003,7 @@ const positionsOf = sc => isCaged(sc) ? 5 : SCALES[SCALES[sc].base || sc].iv.len
 
 // Calcule les notes d'une position : boîte à 2 notes/corde (penta) ou 3 notes/corde (7 notes)
 function scalePosition() {
+  if (isPiano()) return pianoScaleNotes();
   const S = SCALES[SC.scale], caged = isCaged(SC.scale);
   const B = caged ? S.caged : SCALES[S.base || SC.scale];
   const keyPc = KEYS[SC.key][1], n = B.iv.length, nps = n === 5 ? 2 : 3;
@@ -1041,20 +1064,20 @@ function scaleControlsHTML() {
       </label>
     </div>
     <div class="lab-tools">
-      <div class="seg" role="group" aria-label="Position" id="scpos">
+      ${isPiano() ? '' : `<div class="seg" role="group" aria-label="Position" id="scpos">
         <span class="seg-label">Position</span>
         ${Array.from({ length: positionsOf(SC.scale) }, (_, i) => `<button data-pos="${i + 1}" class="${SC.pos === i + 1 ? 'on' : ''}" title="${isCaged(SC.scale) ? 'Forme de ' + CAGED_SHAPES[i] : ''}">${i + 1}${isCaged(SC.scale) ? `<small>${CAGED_SHAPES[i]}</small>` : ''}</button>`).join('')}
       </div>
       ${SCALES[SC.scale].caged ? `<div class="seg" role="group" aria-label="Système">
         <button data-system="3nps" class="${SC.system === '3nps' ? 'on' : ''}">3 notes/corde</button>
         <button data-system="caged" class="${SC.system === 'caged' ? 'on' : ''}">CAGED</button>
-      </div>` : ''}
+      </div>` : ''}`}
       <div class="sc-opts">
         <div class="seg" role="group" aria-label="Étiquettes">
           <button data-label="note" class="${SC.label === 'note' ? 'on' : ''}">Notes</button>
           <button data-label="deg" class="${SC.label === 'deg' ? 'on' : ''}">Degrés</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="scall" ${SC.all ? 'checked' : ''}> Toute la gamme</label>
+        ${isPiano() ? '' : `<label class="toggle"><input type="checkbox" id="scall" ${SC.all ? 'checked' : ''}> Toute la gamme</label>`}
       </div>
     </div>`;
 }
@@ -1082,10 +1105,11 @@ function bindScaleControls() {
     $$('[data-label]').forEach(x => x.classList.toggle('on', x === b));
     drawScaleDots();
   }));
-  $('#scall').addEventListener('change', e => { SC.all = e.target.checked; drawScaleDots(); });
+  if ($('#scall')) $('#scall').addEventListener('change', e => { SC.all = e.target.checked; drawScaleDots(); });
 }
 
 function drawScaleDots() {
+  if (isPiano()) return drawPianoScaleDots();
   const g = $('#dots'); if (!g) return;
   const notes = scalePosition(), S = SCALES[SC.scale], keyPc = KEYS[SC.key][1];
   let h = '';
@@ -1141,9 +1165,10 @@ function updateScale() {
   drawScaleDots();
   const S = SCALES[SC.scale], notes = scalePosition();
   const frets = notes.map(n => n.f), lo = Math.min(...frets), hi = Math.max(...frets);
-  // sur petit écran, faire défiler le manche jusqu'à la position
+  // sur petit écran, faire défiler le manche (ou le clavier) jusqu'à la position
   const wrap = $('.neck-wrap'), svg = $('#neck');
-  if (wrap && svg && wrap.scrollWidth > wrap.clientWidth) {
+  if (isPiano()) scrollToMidi(notes[0].m + 6);
+  else if (wrap && svg && wrap.scrollWidth > wrap.clientWidth) {
     const mid = (fretCenter(lo) + fretCenter(hi)) / 2 / NECK.W * svg.getBoundingClientRect().width;
     wrap.scrollTo({ left: Math.max(0, mid - wrap.clientWidth / 2), behavior: 'smooth' });
   }
@@ -1153,7 +1178,7 @@ function updateScale() {
   }).join(' – ');
   const names = S.iv.map((iv, i) => spell(SC.key, iv, S.st[i])).join(' ');
   $('#labinfo').innerHTML = `
-    <div class="lab-notes"><span class="pill root">${KEYS[SC.key][0]}</span><span class="sc-title">${S.name}</span><span class="badge">${isCaged(SC.scale) ? `CAGED · forme de ${CAGED_SHAPES[SC.pos - 1]}` : SCALES[SC.scale].caged ? '3 notes/corde · position ' + SC.pos : 'Position ' + SC.pos} · cases ${lo} à ${hi}</span></div>
+    <div class="lab-notes"><span class="pill root">${KEYS[SC.key][0]}</span><span class="sc-title">${S.name}</span><span class="badge">${isPiano() ? `Octave jouable : ${octName(notes[0].m)} → ${octName(notes[notes.length - 1].m)}` : isCaged(SC.scale) ? `CAGED · forme de ${CAGED_SHAPES[SC.pos - 1]}` : SCALES[SC.scale].caged ? '3 notes/corde · position ' + SC.pos : 'Position ' + SC.pos} ${isPiano() ? '' : ` · cases ${lo} à ${hi}`}</span></div>
     <p class="lab-where">${S.desc}</p>
     <p class="lab-alt">Formule : <b>${formula}</b> · Notes : <b>${names}</b></p>
     <div class="lab-actions">
@@ -1162,7 +1187,7 @@ function updateScale() {
       <button class="btn" data-play="both">⇅ Aller-retour</button>
       <div class="seg" role="group" aria-label="Vitesse">${SPEEDS.map(([n], i) => `<button data-speed="${i}" class="${SC.speed === i ? 'on' : ''}">${n}</button>`).join('')}</div>
     </div>
-    <p class="lab-hint"><em>Astuce : touche une note du manche pour l’entendre seule.</em></p>`;
+    <p class="lab-hint"><em>Astuce : touche une note ${isPiano() ? 'du clavier' : 'du manche'} pour l’entendre seule.</em></p>`;
   $$('[data-play]').forEach(b => b.addEventListener('click', () => playScale(b.dataset.play)));
   $$('[data-speed]').forEach(b => b.addEventListener('click', () => {
     SC.speed = +b.dataset.speed;

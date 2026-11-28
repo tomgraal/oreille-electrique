@@ -481,3 +481,24 @@ footer.credits button { background: none; border: 0; color: var(--dim); text-dec
   .nn.big { font-size: 1.35rem; }
   #harmo .tabs button { padding: 8px 12px; font-size: .88rem; }
 }
+
+/* ---------- Mode piano ---------- */
+.top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.inst-toggle button { white-space: nowrap; }
+.inst-toggle button:disabled { opacity: .6; cursor: progress; }
+#neck.piano .key.white { fill: #f4ecdc; stroke: #2a2117; stroke-width: 1; cursor: pointer; transition: fill .15s; }
+#neck.piano .key.white:hover { fill: #ffe6c9; }
+#neck.piano .key.black { fill: #1d1813; stroke: #000; cursor: pointer; transition: fill .15s; }
+#neck.piano .key.black:hover { fill: #4a3624; }
+#neck.piano .koct { fill: var(--dim); font: 500 12px var(--mono); text-anchor: middle; }
+#neck.piano .kname { fill: #8a7a62; font: 600 11px var(--font); text-anchor: middle; pointer-events: none; }
+#neck.piano .ghost { fill: #b9a888; stroke: none; }
+#neck.piano .ghost.groot { fill: var(--orange); stroke: none; }
+#neck.piano .ghost.gct { stroke: var(--gold); stroke-width: 3; }
+#neck.piano .sdot.scale circle { fill: #fff; stroke: #2a2117; stroke-width: 1.5; }
+#neck.piano .dot text { font-size: 10px; }
+@media (max-width: 600px) {
+  .top { flex-wrap: wrap; }
+  .inst-toggle button { padding: 6px 10px; font-size: .82rem; }
+}
+#neck.piano .sdot.ct circle { stroke: var(--gold); stroke-width: 4; }

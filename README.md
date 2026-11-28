@@ -14,11 +14,13 @@ avec de vrais sons de guitare électrique en son clair. Progression par niveaux,
 
 **Harmonie** : cycle des quintes interactif, 12 progressions par style (blues, rock, pop, jazz, funk, flamenco, reggae…) avec playbacks en boucle (batterie + basse) et la gamme à improviser sur le manche, et le système Nashville expliqué avec une démo transposable.
 
+**Mode piano** : bouton 🎸/🎹 pour remplacer la guitare par un piano à queue (sons FluidR3, MIT) et le manche par un clavier de 4 octaves, partout dans l'appli.
+
 Raccourcis : `Espace` réécouter, `1`–`9` répondre, `Entrée` continuer, `Échap` quitter.
 
 ## Technique
 Page statique (HTML/CSS/JS, aucune compilation), Web Audio API. La progression est stockée dans le `localStorage` du navigateur.
 
 ## Crédits
-Échantillons « Electric Guitar (clean) » du soundfont FluidR3 GM (Frank Wen, licence MIT),
+Échantillons « Electric Guitar (clean) » et « Acoustic Grand Piano » du soundfont FluidR3 GM (Frank Wen, licence MIT),
 convertis par [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (Benjamin Gleitzman).

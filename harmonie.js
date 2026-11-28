@@ -238,10 +238,12 @@ function renderHarmo() {
         <button class="icon-btn" id="hback" aria-label="Retour">←</button>
         <div><h1>Harmonie</h1><p>Comprendre les accords, puis jouer par-dessus.</p></div>
       </div>
+      ${instrumentToggleHTML()}
     </header>
     <div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" data-htab="${k}" class="${HARMO.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div id="hbody"></div>`;
   $('#hback').addEventListener('click', () => { leaveHarmo(); renderHome(); show('home'); });
+  bindInstrumentToggle(renderHarmo);
   $$('[data-htab]').forEach(b => b.addEventListener('click', () => {
     if (HARMO.tab === b.dataset.htab) return;
     HARMO.tab = b.dataset.htab; renderHarmo();
@@ -372,7 +374,7 @@ function progPanel() {
     <div class="bars" id="bars"></div>
     <div class="pp-controls">
       <button class="btn primary big" id="pbtoggle">▶ Lancer le playback</button>
-      <label class="field"><span>Tonalité</span><select id="pbkey">${KEYS.map(([n], i) => `<option value="${i}" ${i === HARMO.key ? 'selected' : ''}>${n}${p.chords[0].q === 'min' || p.chords[0].q === 'm7' ? ' mineur' : ''}</option>`).join('')}</select></label>
+      <label class="field"><span>Tonalité</span><select id="pbkey">${KEYS.map(([n], i) => `<option value="${i}" ${i === HARMO.key ? 'selected' : ''}>${n}${p.chords[0].off === 0 && ['min', 'm7'].includes(p.chords[0].q) ? ' mineur' : ''}</option>`).join('')}</select></label>
       <label class="field"><span>Tempo : <b id="bpmv">${HARMO.bpm}</b></span><input type="range" id="pbbpm" min="50" max="180" value="${HARMO.bpm}"></label>
       <div class="pp-toggles">
         <label class="toggle"><input type="checkbox" id="pbdrums" ${PB.drums ? 'checked' : ''}> Batterie</label>
@@ -424,11 +426,11 @@ function drawBars() {
 function markBar(i) { $$('#bars .bar').forEach(b => b.classList.toggle('on', +b.dataset.bar === i)); }
 
 function drawPos() {
-  const caged = SCALES[SC.scale].caged;
+  const caged = SCALES[SC.scale].caged && !isPiano();
   $('#pbpos').innerHTML = `
-    <div class="seg" role="group" aria-label="Position"><span class="seg-label">Position</span>
+    ${isPiano() ? '' : `<div class="seg" role="group" aria-label="Position"><span class="seg-label">Position</span>
       ${Array.from({ length: positionsOf(SC.scale) }, (_, i) => `<button data-hpos="${i + 1}" class="${SC.pos === i + 1 ? 'on' : ''}">${i + 1}${isCaged(SC.scale) ? `<small>${CAGED_SHAPES[i]}</small>` : ''}</button>`).join('')}
-    </div>
+    </div>`}
     ${caged ? `<div class="seg" role="group" aria-label="Système">
       <button data-hsys="3nps" class="${SC.system === '3nps' ? 'on' : ''}">3 notes/corde</button>
       <button data-hsys="caged" class="${SC.system === 'caged' ? 'on' : ''}">CAGED</button></div>` : ''}
@@ -442,6 +444,7 @@ function drawPos() {
 }
 
 function scrollNeckToPos() {
+  if (isPiano()) return scrollToMidi(scalePosition()[0].m + 6);
   const wrap = $('.neck-wrap'), svg = $('#neck');
   if (!wrap || !svg || wrap.scrollWidth <= wrap.clientWidth) return;
   const fr = scalePosition().map(n => n.f);
