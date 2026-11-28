@@ -26,16 +26,20 @@ const INTERVALS = {
         tune: { beat: 0.36, n: [[0,1],[4,1],[5,1],[7,4]] } },
   P4: { s: 5,  name: 'Quarte juste',    short: '4J', hint: 'La Marseillaise (« Allons en-fants »)',
         tune: { beat: 0.5, n: [[0,0.75],[0,0.25],[0,1],[5,1],[5,1],[7,1],[7,1],[12,1.5],[9,0.5],[5,2]] } },
-  TT: { s: 6,  name: 'Triton',          short: '4+', hint: 'Le générique des Simpson' },
+  TT: { s: 6,  name: 'Triton',          short: '4+', hint: 'La Danse macabre de Saint-Saëns (minuit sonne, puis le violon du diable)', also: 'Les Simpson',
+        tune: { beat: 0.3, n: [[5,1],[5,1],[5,1],[5,1.5],[null,0.5],[[0,6],1],[null,1],[[0,6],1],[null,1],[[0,6],3]] } },
   P5: { s: 7,  name: 'Quinte juste',    short: '5J', hint: 'Ah ! vous dirai-je, maman', also: 'Star Wars',
         tune: { beat: 0.42, n: [[0,1],[0,1],[7,1],[7,1],[9,1],[9,1],[7,2]] } },
   m6: { s: 8,  name: 'Sixte mineure',   short: '6m', hint: 'The Entertainer (« Mi → Do »)', also: 'Love Story',
         tune: { beat: 0.3, n: [[-2,1],[-1,1],[0,1],[8,2],[0,1],[8,2],[0,1],[8,4]] } },
   M6: { s: 9,  name: 'Sixte majeure',   short: '6M', hint: 'My Bonnie Lies Over the Ocean',
         tune: { beat: 0.4, n: [[0,1],[9,1.5],[7,0.5],[5,1],[7,1],[5,1],[2,1],[0,1],[-3,2]] } },
-  m7: { s: 10, name: 'Septième mineure', short: '7m', hint: 'Star Trek (thème original)' },
-  M7: { s: 11, name: 'Septième majeure', short: '7M', hint: 'Take On Me (le saut du refrain)' },
-  P8: { s: 12, name: 'Octave',          short: '8J', hint: 'Somewhere Over the Rainbow' },
+  m7: { s: 10, name: 'Septième mineure', short: '7m', hint: 'Repère : une octave à qui il manque un ton (ex. Do → Si♭ → Do)', also: 'Star Trek',
+        tune: { beat: 0.45, n: [[0,1],[10,2],[null,0.3],[0,1],[10,1],[12,3]] } },
+  M7: { s: 11, name: 'Septième majeure', short: '7M', hint: 'Repère : la sensible, à un demi-ton de l’octave (ex. Do → Si → Do)', also: 'Take On Me',
+        tune: { beat: 0.45, n: [[0,1],[11,2],[null,0.3],[0,1],[11,1],[12,3]] } },
+  P8: { s: 12, name: 'Octave',          short: '8J', hint: 'Joyeux anniversaire (le saut de la 3e ligne)', also: 'Over the Rainbow',
+        tune: { beat: 0.42, n: [[0,0.75],[0,0.25],[12,1],[9,1],[5,1],[4,1],[2,2]] } },
 };
 const ALL_INT = Object.keys(INTERVALS);
 
@@ -314,14 +318,20 @@ function playTune(key, root) {
   const tune = INTERVALS[key].tune; if (!tune) return 0;
   Amp.resume(); Amp.stopAll();
   let t = Amp.now + 0.05;
-  for (const [off, d] of tune.n) { Amp.note(root + off, t, d * tune.beat * 0.95 + 0.25, 0.75); t += d * tune.beat; }
+  for (const [off, d] of tune.n) {
+    const len = d * tune.beat * 0.95 + 0.25;
+    if (Array.isArray(off)) off.forEach((o, i) => Amp.note(root + o, t + i * 0.012, len, 0.62)); // double corde
+    else if (off !== null) Amp.note(root + off, t, len, 0.75);                                    // null = silence
+    t += d * tune.beat;
+  }
   return t - Amp.now + 0.6;
 }
 
 function hintHTML(key, root) {
   const I = INTERVALS[key];
-  return `Astuce : « ${I.hint} »${I.also ? ` <em>(ou : ${I.also})</em>` : ''}` +
-    (I.tune ? ` <button class="tune-btn" data-tune="${key}" data-root="${root}">▶ Écouter l’air</button>` : '');
+  const mark = I.hint.startsWith('Repère');
+  return `${mark ? I.hint : `Astuce : « ${I.hint} »`}${I.also ? ` <em>(ou : ${I.also})</em>` : ''}` +
+    (I.tune ? ` <button class="tune-btn" data-tune="${key}" data-root="${root}">▶ Écouter ${mark ? 'le repère' : 'l’air'}</button>` : '');
 }
 function bindTunes(el) {
   $$('[data-tune]', el).forEach(b => b.addEventListener('click', e => {
