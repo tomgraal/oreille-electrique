@@ -442,7 +442,7 @@ function renderHome() {
     </div>
     <button class="lab-card" id="openlab">
       <span class="lab-ico">${ICON.neck}</span>
-      <span class="lab-txt"><b>Atelier du manche</b><span>Choisis un intervalle, touche une case : vois-le et entends-le sur la guitare. Sans score, sans vies.</span></span>
+      <span class="lab-txt"><b>Atelier du manche</b><span>Intervalles et gammes (pentas, blues, modes) à voir et à écouter sur la guitare. Sans score, sans vies.</span></span>
       <span class="lab-arrow">→</span>
     </button>
     ${WORLDS.map(w => {
@@ -743,9 +743,9 @@ function celebrate(stars) {
 
 const TUNING = [64, 59, 55, 50, 45, 40];                     // corde 1 (Mi aigu) → corde 6 (Mi grave)
 const STRING_NAMES = ['Mi aigu', 'Si', 'Sol', 'Ré', 'La', 'Mi grave'];
-const FRETS = 15;
-const NECK = { W: 1000, H: 240, nut: 62, top: 26, bottom: 26 };
-const LAB = { key: 'm3', dir: 'up', sel: null, names: false };
+const FRETS = 17;
+const NECK = { W: 1100, H: 240, nut: 62, top: 26, bottom: 26 };
+const LAB = { mode: 'int', key: 'm3', dir: 'up', sel: null, names: false };
 
 function fretX(n) { // espacement réaliste des frettes
   const k = 1 - Math.pow(2, -FRETS / 12);
@@ -761,13 +761,19 @@ function openLab() {
 }
 
 function renderLab() {
+  const isInt = LAB.mode === 'int';
   $('#lab').innerHTML = `
     <header class="top">
       <div class="brand">
         <button class="icon-btn" id="labback" aria-label="Retour">←</button>
-        <div><h1>Atelier du manche</h1><p>Choisis un intervalle, puis touche une case du manche.</p></div>
+        <div><h1>Atelier du manche</h1><p>${isInt ? 'Choisis un intervalle, puis touche une case du manche.' : 'Choisis une gamme, une tonalité et une position.'}</p></div>
       </div>
     </header>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-mode="int" class="${isInt ? 'on' : ''}">Intervalles</button>
+      <button role="tab" data-mode="scale" class="${isInt ? '' : 'on'}">Gammes</button>
+    </div>
+    ${isInt ? `
     <div class="chips" id="labchips">
       ${ALL_INT.map(k => `<button class="chip ${k === LAB.key ? 'on' : ''}" data-int="${k}"><b>${INTERVALS[k].short}</b> ${INTERVALS[k].name}</button>`).join('')}
     </div>
@@ -777,22 +783,29 @@ function renderLab() {
         <button data-dir="down" class="${LAB.dir === 'down' ? 'on' : ''}">↘ Descendant</button>
       </div>
       <label class="toggle"><input type="checkbox" id="labnames" ${LAB.names ? 'checked' : ''}> Noms des notes</label>
-    </div>
+    </div>` : scaleControlsHTML()}
     <div class="neck-wrap"><svg id="neck" viewBox="0 0 ${NECK.W} ${NECK.H + 22}" role="img" aria-label="Manche de guitare"></svg></div>
     <div class="lab-info" id="labinfo"></div>`;
 
-  $('#labback').addEventListener('click', () => { Amp.stopAll(); renderHome(); show('home'); });
-  $$('#labchips .chip').forEach(b => b.addEventListener('click', () => {
-    LAB.key = b.dataset.int;
-    $$('#labchips .chip').forEach(x => x.classList.toggle('on', x === b));
-    updateLab(true);
+  $('#labback').addEventListener('click', () => { Amp.stopAll(); stopScaleAnim(); renderHome(); show('home'); });
+  $$('.tabs [data-mode]').forEach(b => b.addEventListener('click', () => {
+    if (LAB.mode === b.dataset.mode) return;
+    Amp.stopAll(); stopScaleAnim();
+    LAB.mode = b.dataset.mode; renderLab();
   }));
-  $$('.seg button').forEach(b => b.addEventListener('click', () => {
-    LAB.dir = b.dataset.dir;
-    $$('.seg button').forEach(x => x.classList.toggle('on', x === b));
-    updateLab(true);
-  }));
-  $('#labnames').addEventListener('change', e => { LAB.names = e.target.checked; drawNeck(); });
+  if (isInt) {
+    $$('#labchips .chip').forEach(b => b.addEventListener('click', () => {
+      LAB.key = b.dataset.int;
+      $$('#labchips .chip').forEach(x => x.classList.toggle('on', x === b));
+      updateLab(true);
+    }));
+    $$('[data-dir]').forEach(b => b.addEventListener('click', () => {
+      LAB.dir = b.dataset.dir;
+      $$('[data-dir]').forEach(x => x.classList.toggle('on', x === b));
+      updateLab(true);
+    }));
+    $('#labnames').addEventListener('change', e => { LAB.names = e.target.checked; drawNeck(); });
+  } else bindScaleControls();
   drawNeck();
   updateLab(false);
 }
@@ -806,8 +819,8 @@ function drawNeck() {
     </defs>
     <rect x="${x0}" y="${yTop}" width="${W - x0 - 4}" height="${yBot - yTop}" rx="4" fill="url(#wood)"/>`;
   // repères (incrustations)
-  for (const f of [3, 5, 7, 9, 15]) g += `<circle cx="${fretCenter(f)}" cy="${(yTop + yBot) / 2}" r="7" fill="#5a4733"/>`;
-  g += `<circle cx="${fretCenter(12)}" cy="${(stringY(1) + stringY(2)) / 2}" r="7" fill="#5a4733"/><circle cx="${fretCenter(12)}" cy="${(stringY(3) + stringY(4)) / 2}" r="7" fill="#5a4733"/>`;
+  for (const f of [3, 5, 7, 9, 15, 17]) g += `<circle cx="${fretCenter(f)}" cy="${(yTop + yBot) / 2}" r="6" fill="#4a3826"/>`;
+  g += `<circle cx="${fretCenter(12)}" cy="${(stringY(1) + stringY(2)) / 2}" r="6" fill="#4a3826"/><circle cx="${fretCenter(12)}" cy="${(stringY(3) + stringY(4)) / 2}" r="6" fill="#4a3826"/>`;
   // sillet + frettes
   g += `<rect x="${x0 - 5}" y="${yTop}" width="7" height="${yBot - yTop}" rx="2" fill="#e9dcc2"/>`;
   for (let f = 1; f <= FRETS; f++) g += `<rect x="${fretX(f) - 1.5}" y="${yTop}" width="3" height="${yBot - yTop}" fill="#9c9483"/>`;
@@ -816,11 +829,11 @@ function drawNeck() {
   // cordes
   for (let s = 0; s < 6; s++) {
     const w = 1 + s * 0.45;
-    g += `<line x1="4" x2="${W - 4}" y1="${stringY(s)}" y2="${stringY(s)}" stroke="${s < 2 ? '#e6e1d6' : '#cdbb94'}" stroke-width="${w}"/>`;
+    g += `<line x1="46" x2="${W - 4}" y1="${stringY(s)}" y2="${stringY(s)}" stroke="${s < 2 ? '#e6e1d6' : '#cdbb94'}" stroke-width="${w}"/>`;
     g += `<rect x="6" y="${stringY(s) - 9}" width="40" height="18" rx="9" fill="var(--bg)"/><text x="26" y="${stringY(s) + 4}" class="strname">${noteName(TUNING[s])}</text>`;
   }
   // noms de toutes les notes
-  if (LAB.names) for (let s = 0; s < 6; s++) for (let f = 1; f <= FRETS; f++)
+  if (LAB.names && LAB.mode === 'int') for (let s = 0; s < 6; s++) for (let f = 1; f <= FRETS; f++)
     g += `<text x="${fretCenter(f)}" y="${stringY(s) + 4}" class="allname">${noteName(TUNING[s] + f)}</text>`;
   // zones cliquables
   for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
@@ -832,6 +845,7 @@ function drawNeck() {
   const svg = $('#neck');
   svg.innerHTML = g;
   $$('.hit', svg).forEach(r => r.addEventListener('click', () => {
+    if (LAB.mode === 'scale') { tapScaleNote(+r.dataset.s, +r.dataset.f); return; }
     LAB.sel = { s: +r.dataset.s, f: +r.dataset.f };
     updateLab(true);
   }));
@@ -857,6 +871,7 @@ function dot(p, cls, label) {
 }
 
 function drawDots() {
+  if (LAB.mode === 'scale') return drawScaleDots();
   const t = labTargets(), g = $('#dots');
   if (!g) return;
   if (!t) { g.innerHTML = ''; return; }
@@ -884,6 +899,7 @@ function labPlay(together) {
 }
 
 function updateLab(play) {
+  if (LAB.mode === 'scale') return updateScale();
   drawDots();
   const info = $('#labinfo'), I = INTERVALS[LAB.key];
   const t = labTargets();
@@ -908,6 +924,202 @@ function updateLab(play) {
   $('#labtog').addEventListener('click', () => labPlay(true));
   bindTunes(info);
   if (play) labPlay(false);
+}
+
+/* ---------- Gammes ---------- */
+
+// steps = degré diatonique (0 = 1, 2 = 3…) pour écrire les notes correctement ; extra = notes ajoutées à une boîte penta
+const SCALES = {
+  pmin:  { name: 'Pentatonique mineure', group: 'Pentatoniques', iv: [0, 3, 5, 7, 10], st: [0, 2, 3, 4, 6], desc: 'Le pain quotidien du rock et du blues.' },
+  blues: { name: 'Blues (penta mineure + ♭5)', group: 'Pentatoniques', iv: [0, 3, 5, 6, 7, 10], st: [0, 2, 3, 4, 4, 6], base: 'pmin', blue: [6], desc: 'La penta mineure avec la blue note (♭5) qui grince.' },
+  pmaj:  { name: 'Pentatonique majeure', group: 'Pentatoniques', iv: [0, 2, 4, 7, 9], st: [0, 1, 2, 4, 5], desc: 'Country, pop, soul : lumineuse et sans tension.' },
+  pmajb: { name: 'Penta majeure + ♭3', group: 'Pentatoniques', iv: [0, 2, 3, 4, 7, 9], st: [0, 1, 2, 2, 4, 5], base: 'pmaj', blue: [3], desc: 'La penta majeure avec sa blue note (♭3) : le son B.B. King.' },
+  maj:   { name: 'Majeure (ionien)', group: 'Gammes', iv: [0, 2, 4, 5, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Do ré mi fa sol la si : la référence.' },
+  min:   { name: 'Mineure naturelle (éolien)', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Sombre et mélancolique.' },
+  hmin:  { name: 'Mineure harmonique', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'La sensible apporte une couleur orientale, néoclassique.' },
+  dor:   { name: 'Dorien', group: 'Modes', iv: [0, 2, 3, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Mineur avec une 6te majeure : funk, jazz, Santana.' },
+  phr:   { name: 'Phrygien', group: 'Modes', iv: [0, 1, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'La ♭2 sonne espagnol, flamenco, metal.' },
+  lyd:   { name: 'Lydien', group: 'Modes', iv: [0, 2, 4, 6, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Majeur avec une ♯4 : rêveur, musique de film.' },
+  mix:   { name: 'Mixolydien', group: 'Modes', iv: [0, 2, 4, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Majeur avec une ♭7 : rock, blues-rock, funk.' },
+};
+const KEYS = [ // [nom, classe de hauteur, lettre]
+  ['Do', 0, 0], ['Ré♭', 1, 1], ['Ré', 2, 1], ['Mi♭', 3, 2], ['Mi', 4, 2], ['Fa', 5, 3],
+  ['Fa♯', 6, 3], ['Sol', 7, 4], ['La♭', 8, 5], ['La', 9, 5], ['Si♭', 10, 6], ['Si', 11, 6],
+];
+const LETTERS = ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
+const SC = { scale: 'pmin', key: 9, pos: 1, label: 'note', all: true, speed: 1 };
+const SPEEDS = [['Lent', 0.5], ['Moyen', 0.32], ['Rapide', 0.2]];
+
+const mod12 = n => ((n % 12) + 12) % 12;
+function spell(keyIdx, iv, st) {
+  const [, pc, letter] = KEYS[keyIdx];
+  const L = (letter + st) % 7;
+  let acc = mod12(pc + iv - NATURAL[L]); if (acc > 6) acc -= 12;
+  return LETTERS[L] + (ACC[acc] ?? '?');
+}
+function degreeLabel(iv, st) {
+  let acc = iv - NATURAL[st]; if (acc > 6) acc -= 12;
+  return (acc < 0 ? '♭'.repeat(-acc) : '♯'.repeat(Math.max(acc, 0))) + (st + 1);
+}
+const positionsOf = sc => SCALES[SCALES[sc].base || sc].iv.length;
+
+// Calcule les notes d'une position : boîte à 2 notes/corde (penta) ou 3 notes/corde (7 notes)
+function scalePosition() {
+  const S = SCALES[SC.scale], B = SCALES[S.base || SC.scale];
+  const keyPc = KEYS[SC.key][1], n = B.iv.length, nps = n === 5 ? 2 : 3;
+  const startIv = B.iv[SC.pos - 1];
+  let p0 = 40 + mod12(keyPc + startIv - 40);            // plus grave sur la corde de Mi grave (case 0 à 11)
+  const notes = [];
+  let k = SC.pos - 1, pitch = p0;
+  for (let s = 5; s >= 0; s--) for (let j = 0; j < nps; j++) {
+    const iv = B.iv[k % n];
+    notes.push({ s, f: pitch - TUNING[s], m: pitch, iv, st: B.st[k % n] });
+    const nextIv = B.iv[(k + 1) % n] + (k % n === n - 1 ? 12 : 0);
+    pitch += nextIv - iv; k++;
+  }
+  // blue notes : sur la même corde que la note de la gamme juste en dessous (4 → ♭5, 2 → ♭3)
+  if (S.blue) for (const bIv of S.blue) {
+    const idx = S.iv.indexOf(bIv), prevIv = S.iv[idx - 1], d = bIv - prevIv;
+    notes.filter(nt => mod12(nt.m - keyPc) === prevIv)
+      .forEach(nt => notes.push({ s: nt.s, f: nt.f + d, m: nt.m + d, iv: bIv, st: S.st[idx], blue: true }));
+  }
+  if (Math.min(...notes.map(n => n.f)) < 0) notes.forEach(n => { n.f += 12; n.m += 12; }); // sous le sillet : une octave plus haut
+  notes.sort((a, b) => a.m - b.m);
+  notes.forEach(nt => { nt.name = spell(SC.key, nt.iv, nt.st); nt.deg = degreeLabel(nt.iv, nt.st); nt.root = nt.iv === 0; });
+  return notes;
+}
+
+function scaleControlsHTML() {
+  const groups = {};
+  Object.entries(SCALES).forEach(([k, v]) => (groups[v.group] = groups[v.group] || []).push([k, v]));
+  return `
+    <div class="sc-row">
+      <label class="field"><span>Gamme</span>
+        <select id="scsel">${Object.entries(groups).map(([g, list]) => `<optgroup label="${g}">${list.map(([k, v]) => `<option value="${k}" ${k === SC.scale ? 'selected' : ''}>${v.name}</option>`).join('')}</optgroup>`).join('')}</select>
+      </label>
+      <label class="field"><span>Tonalité</span>
+        <select id="sckey">${KEYS.map(([n], i) => `<option value="${i}" ${i === SC.key ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      </label>
+    </div>
+    <div class="lab-tools">
+      <div class="seg" role="group" aria-label="Position" id="scpos">
+        <span class="seg-label">Position</span>
+        ${Array.from({ length: positionsOf(SC.scale) }, (_, i) => `<button data-pos="${i + 1}" class="${SC.pos === i + 1 ? 'on' : ''}">${i + 1}</button>`).join('')}
+      </div>
+      <div class="sc-opts">
+        <div class="seg" role="group" aria-label="Étiquettes">
+          <button data-label="note" class="${SC.label === 'note' ? 'on' : ''}">Notes</button>
+          <button data-label="deg" class="${SC.label === 'deg' ? 'on' : ''}">Degrés</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="scall" ${SC.all ? 'checked' : ''}> Toute la gamme</label>
+      </div>
+    </div>`;
+}
+
+function bindScaleControls() {
+  $('#scsel').addEventListener('change', e => {
+    SC.scale = e.target.value;
+    if (SC.pos > positionsOf(SC.scale)) SC.pos = 1;
+    renderLab();
+  });
+  $('#sckey').addEventListener('change', e => { SC.key = +e.target.value; updateScale(); });
+  $$('[data-pos]').forEach(b => b.addEventListener('click', () => {
+    SC.pos = +b.dataset.pos;
+    $$('[data-pos]').forEach(x => x.classList.toggle('on', x === b));
+    updateScale();
+  }));
+  $$('[data-label]').forEach(b => b.addEventListener('click', () => {
+    SC.label = b.dataset.label;
+    $$('[data-label]').forEach(x => x.classList.toggle('on', x === b));
+    drawScaleDots();
+  }));
+  $('#scall').addEventListener('change', e => { SC.all = e.target.checked; drawScaleDots(); });
+}
+
+function drawScaleDots() {
+  const g = $('#dots'); if (!g) return;
+  const notes = scalePosition(), S = SCALES[SC.scale], keyPc = KEYS[SC.key][1];
+  let h = '';
+  if (SC.all) { // le reste de la gamme, en discret
+    const taken = new Set(notes.map(n => n.s + ':' + n.f));
+    for (let s = 0; s < 6; s++) for (let f = 1; f <= FRETS; f++) {
+      const iv = mod12(TUNING[s] + f - keyPc), idx = S.iv.indexOf(iv);
+      if (idx < 0 || taken.has(s + ':' + f)) continue;
+      const x = fretCenter(f), y = stringY(s);
+      h += `<circle class="ghost ${iv === 0 ? 'groot' : ''}" cx="${x}" cy="${y}" r="6"/>`;
+    }
+  }
+  notes.forEach((n, i) => {
+    if (n.f < 0 || n.f > FRETS) return;
+    const x = fretCenter(n.f), y = stringY(n.s);
+    const cls = n.root ? 'root' : n.blue ? 'bluen' : 'scale';
+    h += `<g class="dot sdot ${cls}" data-i="${i}"><circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 4}">${SC.label === 'note' ? n.name : n.deg}</text></g>`;
+  });
+  g.innerHTML = h;
+}
+
+let scaleTimers = [];
+function stopScaleAnim() { scaleTimers.forEach(clearTimeout); scaleTimers = []; $$('#dots .lit').forEach(d => d.classList.remove('lit')); }
+
+function playScale(dir) {
+  const notes = scalePosition().map((n, i) => ({ ...n, i }));
+  let seq = dir === 'down' ? [...notes].reverse() : notes;
+  if (dir === 'both') seq = [...notes, ...[...notes].reverse().slice(1)];
+  Amp.resume(); Amp.stopAll(); stopScaleAnim();
+  const step = SPEEDS[SC.speed][1], t0 = Amp.now + 0.06;
+  seq.forEach((n, j) => {
+    const last = j === seq.length - 1;
+    Amp.note(n.m, t0 + j * step, last ? 2 : step * 1.5, 0.72);
+    scaleTimers.push(setTimeout(() => {
+      $$('#dots .lit').forEach(d => d.classList.remove('lit'));
+      const d = $(`#dots [data-i="${n.i}"]`); if (d) d.classList.add('lit');
+    }, (0.06 + j * step) * 1000));
+  });
+  scaleTimers.push(setTimeout(() => $$('#dots .lit').forEach(d => d.classList.remove('lit')), (0.06 + seq.length * step + 0.6) * 1000));
+}
+
+function tapScaleNote(s, f) {
+  Amp.resume(); Amp.stopAll(); stopScaleAnim();
+  Amp.note(TUNING[s] + f, Amp.now + 0.03, 1.6, 0.8);
+  const notes = scalePosition();
+  const i = notes.findIndex(n => n.s === s && n.f === f);
+  if (i >= 0) { const d = $(`#dots [data-i="${i}"]`); if (d) { d.classList.add('lit'); scaleTimers.push(setTimeout(() => d.classList.remove('lit'), 500)); } }
+}
+
+function updateScale() {
+  stopScaleAnim();
+  drawScaleDots();
+  const S = SCALES[SC.scale], notes = scalePosition();
+  const frets = notes.map(n => n.f), lo = Math.min(...frets), hi = Math.max(...frets);
+  // sur petit écran, faire défiler le manche jusqu'à la position
+  const wrap = $('.neck-wrap'), svg = $('#neck');
+  if (wrap && svg && wrap.scrollWidth > wrap.clientWidth) {
+    const mid = (fretCenter(lo) + fretCenter(hi)) / 2 / NECK.W * svg.getBoundingClientRect().width;
+    wrap.scrollTo({ left: Math.max(0, mid - wrap.clientWidth / 2), behavior: 'smooth' });
+  }
+  const formula = S.iv.map((iv, i) => {
+    const d = degreeLabel(iv, S.st[i]);
+    return S.blue && S.blue.includes(iv) ? `<span class="blue-txt">${d}</span>` : d;
+  }).join(' – ');
+  const names = S.iv.map((iv, i) => spell(SC.key, iv, S.st[i])).join(' ');
+  $('#labinfo').innerHTML = `
+    <div class="lab-notes"><span class="pill root">${KEYS[SC.key][0]}</span><span class="sc-title">${S.name}</span><span class="badge">Position ${SC.pos} · cases ${lo} à ${hi}</span></div>
+    <p class="lab-where">${S.desc}</p>
+    <p class="lab-alt">Formule : <b>${formula}</b> · Notes : <b>${names}</b></p>
+    <div class="lab-actions">
+      <button class="btn primary" data-play="up">▶ Montée</button>
+      <button class="btn" data-play="down">◀ Descente</button>
+      <button class="btn" data-play="both">⇅ Aller-retour</button>
+      <div class="seg" role="group" aria-label="Vitesse">${SPEEDS.map(([n], i) => `<button data-speed="${i}" class="${SC.speed === i ? 'on' : ''}">${n}</button>`).join('')}</div>
+    </div>
+    <p class="lab-hint"><em>Astuce : touche une note du manche pour l’entendre seule.</em></p>`;
+  $$('[data-play]').forEach(b => b.addEventListener('click', () => playScale(b.dataset.play)));
+  $$('[data-speed]').forEach(b => b.addEventListener('click', () => {
+    SC.speed = +b.dataset.speed;
+    $$('[data-speed]').forEach(x => x.classList.toggle('on', x === b));
+  }));
 }
 
 /* ---------- Clavier ---------- */
