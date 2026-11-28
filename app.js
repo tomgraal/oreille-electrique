@@ -407,6 +407,7 @@ function confetti(n = 70) {
 }
 
 const ICON = {
+  circle: '<svg viewBox="0 0 48 32" aria-hidden="true"><circle cx="24" cy="16" r="14" fill="none" stroke="#5a4733" stroke-width="5"/><path d="M24 2a14 14 0 0 1 12.1 7" fill="none" stroke="#ff8a3d" stroke-width="5"/><path d="M36.1 9a14 14 0 0 1 0 14" fill="none" stroke="#ffcf5c" stroke-width="5"/><circle cx="24" cy="16" r="5" fill="#f1e6d0"/></svg>',
   neck: '<svg viewBox="0 0 48 24" aria-hidden="true"><rect x="2" y="3" width="44" height="18" rx="2" fill="#3a2a1c"/><g stroke="#b9ad97" stroke-width="1.2"><path d="M12 3v18M21 3v18M29 3v18M36 3v18M42 3v18"/></g><g stroke="#f1e6d0" stroke-width=".8"><path d="M2 6h44M2 9.6h44M2 13.2h44M2 16.8h44"/></g><circle cx="16.5" cy="9.6" r="3" fill="#ff8a3d"/><circle cx="25" cy="16.8" r="3" fill="#7ed18c"/></svg>',
   star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b5e" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>',
@@ -445,6 +446,11 @@ function renderHome() {
       <span class="lab-txt"><b>Atelier du manche</b><span>Intervalles et gammes (pentas, blues, modes) à voir et à écouter sur la guitare. Sans score, sans vies.</span></span>
       <span class="lab-arrow">→</span>
     </button>
+    <button class="lab-card" id="openharmo">
+      <span class="lab-ico">${ICON.circle}</span>
+      <span class="lab-txt"><b>Harmonie</b><span>Cycle des quintes, progressions par style avec playbacks en boucle, système Nashville.</span></span>
+      <span class="lab-arrow">→</span>
+    </button>
     ${WORLDS.map(w => {
       const unlocked = worldUnlocked(w);
       const ws = w.levels.reduce((a, l) => a + starsOf(l.id), 0);
@@ -477,6 +483,7 @@ function renderHome() {
 
   $$('#home [data-level]').forEach(b => b.addEventListener('click', () => startLevel(LEVELS[b.dataset.level])));
   $('#openlab').addEventListener('click', openLab);
+  $('#openharmo').addEventListener('click', () => openHarmo());
   $('#reset').addEventListener('click', () => {
     if (!confirm('Effacer toute ta progression ?')) return;
     state.stars = {}; state.xp = 0; state.streak = 0; state.lastDay = null; save(); renderHome();
@@ -756,6 +763,8 @@ const stringY = s => NECK.top + s * (NECK.H - NECK.top - NECK.bottom) / 5;
 
 function openLab() {
   Amp.resume();
+  if (typeof leaveHarmo === 'function') leaveHarmo();
+  LAB.mode = LAB.mode || 'int';
   renderLab();
   show('lab');
 }
@@ -1086,14 +1095,15 @@ function drawScaleDots() {
       const iv = mod12(TUNING[s] + f - keyPc), idx = S.iv.indexOf(iv);
       if (idx < 0 || taken.has(s + ':' + f)) continue;
       const x = fretCenter(f), y = stringY(s);
-      h += `<circle class="ghost ${iv === 0 ? 'groot' : ''}" cx="${x}" cy="${y}" r="6"/>`;
+      const gct = SC.chordPcs && SC.chordPcs.includes(mod12(TUNING[s] + f)) ? 'gct' : '';
+      h += `<circle class="ghost ${iv === 0 ? 'groot' : ''} ${gct}" data-pc="${mod12(TUNING[s] + f)}" cx="${x}" cy="${y}" r="6"/>`;
     }
   }
   notes.forEach((n, i) => {
     if (n.f < 0 || n.f > FRETS) return;
     const x = fretCenter(n.f), y = stringY(n.s);
-    const cls = n.root ? 'root' : n.blue ? 'bluen' : 'scale';
-    h += `<g class="dot sdot ${cls}" data-i="${i}"><circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 4}">${SC.label === 'note' ? n.name : n.deg}</text></g>`;
+    const cls = (n.root ? 'root' : n.blue ? 'bluen' : 'scale') + (SC.chordPcs && SC.chordPcs.includes(mod12(n.m)) ? ' ct' : '');
+    h += `<g class="dot sdot ${cls}" data-i="${i}" data-pc="${mod12(n.m)}"><circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 4}">${SC.label === 'note' ? n.name : n.deg}</text></g>`;
   });
   g.innerHTML = h;
 }
@@ -1119,7 +1129,7 @@ function playScale(dir) {
 }
 
 function tapScaleNote(s, f) {
-  Amp.resume(); Amp.stopAll(); stopScaleAnim();
+  Amp.resume(); if (!(typeof PB !== 'undefined' && PB.on)) Amp.stopAll(); stopScaleAnim();
   Amp.note(TUNING[s] + f, Amp.now + 0.03, 1.6, 0.8);
   const notes = scalePosition();
   const i = notes.findIndex(n => n.s === s && n.f === f);
