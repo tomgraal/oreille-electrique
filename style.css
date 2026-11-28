@@ -279,3 +279,72 @@ footer.credits button { background: none; border: 0; color: var(--dim); text-dec
 }
 .tune-btn:hover { background: var(--orange); color: #1b1209; }
 .test-badge { background: var(--orange); color: #1b1209; border-color: var(--orange); font-weight: 700; white-space: nowrap; }
+
+/* ---------- Atelier du manche ---------- */
+.lab-card {
+  width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; margin-bottom: 18px;
+  padding: 16px 20px; border-radius: 22px; border: 1px solid var(--line);
+  background: linear-gradient(100deg, #2b2016, var(--panel)); transition: transform .12s, border-color .2s;
+}
+.lab-card:hover { transform: translateY(-2px); border-color: var(--orange); }
+.lab-ico svg { width: 64px; height: 32px; display: block; }
+.lab-txt { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.lab-txt b { font-size: 1.15rem; }
+.lab-txt span { color: var(--muted); font-size: .9rem; }
+.lab-arrow { font-size: 1.5rem; color: var(--orange); }
+
+#lab .top .brand h1 { font-size: 1.35rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.chip {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 7px 13px;
+  font-size: .88rem; color: var(--muted); transition: background .2s, border-color .2s, color .2s;
+}
+.chip b { font-family: var(--mono); font-size: .78rem; color: var(--dim); margin-right: 2px; }
+.chip:hover { border-color: #554a3a; color: var(--cream); }
+.chip.on { background: var(--orange); border-color: var(--orange); color: #1b1209; font-weight: 600; }
+.chip.on b { color: #1b1209; }
+.lab-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 99px; font-size: .9rem; color: var(--muted); }
+.seg button.on { background: var(--panel2); color: var(--cream); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; cursor: pointer; }
+.toggle input { accent-color: var(--orange); width: 18px; height: 18px; }
+
+.neck-wrap {
+  overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 4px 16px 8px;
+  scrollbar-color: var(--line) transparent;
+}
+#neck { display: block; width: 100%; min-width: 780px; height: auto; user-select: none; }
+#neck .hit { fill: transparent; cursor: pointer; }
+#neck .hit:hover { fill: rgba(255,138,61,.12); }
+#neck .fretnum { fill: var(--dim); font: 500 12px var(--mono); text-anchor: middle; }
+#neck .strname { fill: var(--cream); font: 700 11px var(--mono); text-anchor: middle; pointer-events: none; }
+#neck .allname { fill: rgba(241,230,208,.38); font: 500 10px var(--font); text-anchor: middle; pointer-events: none; }
+#neck .dot { pointer-events: none; animation: dotIn .25s ease-out; transform-box: fill-box; transform-origin: center; }
+#neck .dot text { font: 800 11px var(--font); text-anchor: middle; }
+#neck .dot.root circle { fill: var(--orange); stroke: #ffd2ae; stroke-width: 2; }
+#neck .dot.root text { fill: #1b1209; }
+#neck .dot.target circle { fill: var(--green); stroke: #d4f5d9; stroke-width: 2; }
+#neck .dot.target text { fill: #10240f; }
+#neck .dot.alt circle { fill: rgba(126,209,140,.18); stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 3 3; }
+#neck .dot.alt text { fill: var(--green); }
+@keyframes dotIn { from { transform: scale(.3); opacity: 0; } }
+
+.lab-info { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 10px 0 40px; }
+.lab-empty { color: var(--muted); }
+.lab-empty b { color: var(--cream); }
+.lab-notes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pill { font-weight: 800; font-size: 1.3rem; padding: 4px 16px; border-radius: 99px; }
+.pill.root { background: var(--orange); color: #1b1209; }
+.pill.target { background: var(--green); color: #10240f; }
+.lab-arrow2 { color: var(--muted); font-weight: 600; }
+.lab-where { margin: 12px 0 4px; }
+.lab-where em, .lab-alt { color: var(--muted); font-style: normal; }
+.lab-alt { margin: 0 0 4px; font-size: .9rem; }
+.lab-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 6px; }
+.lab-hint { margin: 8px 0 0; font-size: .92rem; color: var(--cream); opacity: .9; }
+.lab-hint em { color: var(--muted); font-style: normal; }
+@media (max-width: 600px) {
+  .lab-card { padding: 14px; gap: 12px; }
+  .lab-txt span { font-size: .85rem; }
+}

@@ -407,6 +407,7 @@ function confetti(n = 70) {
 }
 
 const ICON = {
+  neck: '<svg viewBox="0 0 48 24" aria-hidden="true"><rect x="2" y="3" width="44" height="18" rx="2" fill="#3a2a1c"/><g stroke="#b9ad97" stroke-width="1.2"><path d="M12 3v18M21 3v18M29 3v18M36 3v18M42 3v18"/></g><g stroke="#f1e6d0" stroke-width=".8"><path d="M2 6h44M2 9.6h44M2 13.2h44M2 16.8h44"/></g><circle cx="16.5" cy="9.6" r="3" fill="#ff8a3d"/><circle cx="25" cy="16.8" r="3" fill="#7ed18c"/></svg>',
   star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b5e" d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
@@ -439,6 +440,11 @@ function renderHome() {
       <div class="stat"><span class="label">Série</span><span class="value"><span class="flame">${ICON.flame}</span>${currentStreak()} j</span></div>
       <div class="stat"><span class="label">Étoiles</span><span class="value"><span class="star-ico">★</span>${total}/${allLevels.length * 3}</span></div>
     </div>
+    <button class="lab-card" id="openlab">
+      <span class="lab-ico">${ICON.neck}</span>
+      <span class="lab-txt"><b>Atelier du manche</b><span>Choisis un intervalle, touche une case : vois-le et entends-le sur la guitare. Sans score, sans vies.</span></span>
+      <span class="lab-arrow">→</span>
+    </button>
     ${WORLDS.map(w => {
       const unlocked = worldUnlocked(w);
       const ws = w.levels.reduce((a, l) => a + starsOf(l.id), 0);
@@ -470,6 +476,7 @@ function renderHome() {
     </footer>`;
 
   $$('#home [data-level]').forEach(b => b.addEventListener('click', () => startLevel(LEVELS[b.dataset.level])));
+  $('#openlab').addEventListener('click', openLab);
   $('#reset').addEventListener('click', () => {
     if (!confirm('Effacer toute ta progression ?')) return;
     state.stars = {}; state.xp = 0; state.streak = 0; state.lastDay = null; save(); renderHome();
@@ -730,6 +737,177 @@ function celebrate(stars) {
   const t = Amp.now + 0.05;
   const notes = [64, 68, 71, 76];
   for (let i = 0; i <= stars; i++) Amp.note(notes[i], t + i * 0.25, i === stars ? 2.5 : 0.6, 0.6);
+}
+
+/* ---------- Atelier du manche ---------- */
+
+const TUNING = [64, 59, 55, 50, 45, 40];                     // corde 1 (Mi aigu) → corde 6 (Mi grave)
+const STRING_NAMES = ['Mi aigu', 'Si', 'Sol', 'Ré', 'La', 'Mi grave'];
+const FRETS = 15;
+const NECK = { W: 1000, H: 240, nut: 62, top: 26, bottom: 26 };
+const LAB = { key: 'm3', dir: 'up', sel: null, names: false };
+
+function fretX(n) { // espacement réaliste des frettes
+  const k = 1 - Math.pow(2, -FRETS / 12);
+  return NECK.nut + (NECK.W - 12 - NECK.nut) * (1 - Math.pow(2, -n / 12)) / k;
+}
+const fretCenter = f => f === 0 ? NECK.nut / 2 : (fretX(f - 1) + fretX(f)) / 2;
+const stringY = s => NECK.top + s * (NECK.H - NECK.top - NECK.bottom) / 5;
+
+function openLab() {
+  Amp.resume();
+  renderLab();
+  show('lab');
+}
+
+function renderLab() {
+  $('#lab').innerHTML = `
+    <header class="top">
+      <div class="brand">
+        <button class="icon-btn" id="labback" aria-label="Retour">←</button>
+        <div><h1>Atelier du manche</h1><p>Choisis un intervalle, puis touche une case du manche.</p></div>
+      </div>
+    </header>
+    <div class="chips" id="labchips">
+      ${ALL_INT.map(k => `<button class="chip ${k === LAB.key ? 'on' : ''}" data-int="${k}"><b>${INTERVALS[k].short}</b> ${INTERVALS[k].name}</button>`).join('')}
+    </div>
+    <div class="lab-tools">
+      <div class="seg" role="group" aria-label="Sens">
+        <button data-dir="up" class="${LAB.dir === 'up' ? 'on' : ''}">↗ Montant</button>
+        <button data-dir="down" class="${LAB.dir === 'down' ? 'on' : ''}">↘ Descendant</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="labnames" ${LAB.names ? 'checked' : ''}> Noms des notes</label>
+    </div>
+    <div class="neck-wrap"><svg id="neck" viewBox="0 0 ${NECK.W} ${NECK.H + 22}" role="img" aria-label="Manche de guitare"></svg></div>
+    <div class="lab-info" id="labinfo"></div>`;
+
+  $('#labback').addEventListener('click', () => { Amp.stopAll(); renderHome(); show('home'); });
+  $$('#labchips .chip').forEach(b => b.addEventListener('click', () => {
+    LAB.key = b.dataset.int;
+    $$('#labchips .chip').forEach(x => x.classList.toggle('on', x === b));
+    updateLab(true);
+  }));
+  $$('.seg button').forEach(b => b.addEventListener('click', () => {
+    LAB.dir = b.dataset.dir;
+    $$('.seg button').forEach(x => x.classList.toggle('on', x === b));
+    updateLab(true);
+  }));
+  $('#labnames').addEventListener('change', e => { LAB.names = e.target.checked; drawNeck(); });
+  drawNeck();
+  updateLab(false);
+}
+
+function drawNeck() {
+  const { W, H } = NECK, x0 = NECK.nut;
+  const yTop = stringY(0) - 14, yBot = stringY(5) + 14;
+  let g = `
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a1b"/><stop offset=".5" stop-color="#2e2015"/><stop offset="1" stop-color="#3b2a1b"/></linearGradient>
+    </defs>
+    <rect x="${x0}" y="${yTop}" width="${W - x0 - 4}" height="${yBot - yTop}" rx="4" fill="url(#wood)"/>`;
+  // repères (incrustations)
+  for (const f of [3, 5, 7, 9, 15]) g += `<circle cx="${fretCenter(f)}" cy="${(yTop + yBot) / 2}" r="7" fill="#5a4733"/>`;
+  g += `<circle cx="${fretCenter(12)}" cy="${(stringY(1) + stringY(2)) / 2}" r="7" fill="#5a4733"/><circle cx="${fretCenter(12)}" cy="${(stringY(3) + stringY(4)) / 2}" r="7" fill="#5a4733"/>`;
+  // sillet + frettes
+  g += `<rect x="${x0 - 5}" y="${yTop}" width="7" height="${yBot - yTop}" rx="2" fill="#e9dcc2"/>`;
+  for (let f = 1; f <= FRETS; f++) g += `<rect x="${fretX(f) - 1.5}" y="${yTop}" width="3" height="${yBot - yTop}" fill="#9c9483"/>`;
+  // numéros de case
+  for (let f = 1; f <= FRETS; f++) g += `<text x="${fretCenter(f)}" y="${H + 14}" class="fretnum">${f}</text>`;
+  // cordes
+  for (let s = 0; s < 6; s++) {
+    const w = 1 + s * 0.45;
+    g += `<line x1="4" x2="${W - 4}" y1="${stringY(s)}" y2="${stringY(s)}" stroke="${s < 2 ? '#e6e1d6' : '#cdbb94'}" stroke-width="${w}"/>`;
+    g += `<rect x="6" y="${stringY(s) - 9}" width="40" height="18" rx="9" fill="var(--bg)"/><text x="26" y="${stringY(s) + 4}" class="strname">${noteName(TUNING[s])}</text>`;
+  }
+  // noms de toutes les notes
+  if (LAB.names) for (let s = 0; s < 6; s++) for (let f = 1; f <= FRETS; f++)
+    g += `<text x="${fretCenter(f)}" y="${stringY(s) + 4}" class="allname">${noteName(TUNING[s] + f)}</text>`;
+  // zones cliquables
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+    const xa = f === 0 ? 0 : fretX(f - 1), xb = f === 0 ? x0 - 5 : fretX(f);
+    const ya = s === 0 ? 0 : (stringY(s - 1) + stringY(s)) / 2, yb = s === 5 ? H : (stringY(s) + stringY(s + 1)) / 2;
+    g += `<rect class="hit" data-s="${s}" data-f="${f}" x="${xa}" y="${ya}" width="${xb - xa}" height="${yb - ya}"><title>${STRING_NAMES[s]}, ${f === 0 ? 'à vide' : 'case ' + f}</title></rect>`;
+  }
+  g += `<g id="dots"></g>`;
+  const svg = $('#neck');
+  svg.innerHTML = g;
+  $$('.hit', svg).forEach(r => r.addEventListener('click', () => {
+    LAB.sel = { s: +r.dataset.s, f: +r.dataset.f };
+    updateLab(true);
+  }));
+  drawDots();
+}
+
+function labTargets() {
+  if (!LAB.sel) return null;
+  const { s, f } = LAB.sel;
+  const a = TUNING[s] + f;
+  const b = a + (LAB.dir === 'up' ? 1 : -1) * INTERVALS[LAB.key].s;
+  const pos = [];
+  for (let ss = 0; ss < 6; ss++) { const ff = b - TUNING[ss]; if (ff >= 0 && ff <= FRETS) pos.push({ s: ss, f: ff }); }
+  // la position la plus « jouable » : peu d'écart de cases, corde proche
+  pos.forEach(p => { p.cost = Math.abs(p.f - f) + 1.2 * Math.abs(p.s - s) + (p.s === s && Math.abs(p.f - f) > 4 ? 3 : 0); });
+  pos.sort((x, y) => x.cost - y.cost);
+  return { a, b, pos };
+}
+
+function dot(p, cls, label) {
+  const x = fretCenter(p.f), y = stringY(p.s);
+  return `<g class="dot ${cls}"><circle cx="${x}" cy="${y}" r="14"/><text x="${x}" y="${y + 4.5}">${label}</text></g>`;
+}
+
+function drawDots() {
+  const t = labTargets(), g = $('#dots');
+  if (!g) return;
+  if (!t) { g.innerHTML = ''; return; }
+  let h = '';
+  t.pos.forEach((p, i) => { h += dot(p, i === 0 ? 'target' : 'alt', noteName(t.b)); });
+  h += dot(LAB.sel, 'root', noteName(t.a));
+  g.innerHTML = h;
+}
+
+function shapeText(from, to) {
+  const ds = to.s - from.s, df = to.f - from.f;
+  const cases = n => `${Math.abs(n)} case${Math.abs(n) > 1 ? 's' : ''}`;
+  const fr = df === 0 ? 'même case' : df > 0 ? `${cases(df)} vers le corps` : `${cases(df)} vers la tête`;
+  if (ds === 0) return `même corde, ${fr}`;
+  const n = Math.abs(ds), side = ds < 0 ? 'aiguë' : 'grave';
+  return `${n === 1 ? `corde voisine plus ${side}` : `${n} cordes plus ${side}s`}, ${fr}`;
+}
+
+function labPlay(together) {
+  const t = labTargets(); if (!t) return;
+  Amp.resume(); Amp.stopAll();
+  const now = Amp.now + 0.05;
+  if (together) { Amp.note(t.a, now, 2.6, 0.75); Amp.note(t.b, now + 0.012, 2.6, 0.7); }
+  else { Amp.note(t.a, now, 1.1, 0.8); Amp.note(t.b, now + 0.75, 2.2, 0.8); }
+}
+
+function updateLab(play) {
+  drawDots();
+  const info = $('#labinfo'), I = INTERVALS[LAB.key];
+  const t = labTargets();
+  if (!t) {
+    info.innerHTML = `<div class="lab-empty"><b>${I.name}</b> (${I.s} demi-ton${I.s > 1 ? 's' : ''}) — touche une case du manche pour placer la première note.</div>`;
+    return;
+  }
+  const where = p => `corde de ${STRING_NAMES[p.s]}, ${p.f === 0 ? 'à vide' : 'case ' + p.f}`;
+  const best = t.pos[0];
+  info.innerHTML = `
+    <div class="lab-notes">
+      <span class="pill root">${noteName(t.a)}</span><span class="lab-arrow2">${LAB.dir === 'up' ? '↗' : '↘'} ${I.name}</span><span class="pill target">${noteName(t.b)}</span>
+    </div>
+    <p class="lab-where">${noteName(t.a)} : ${where(LAB.sel)}${best ? ` → ${noteName(t.b)} : ${where(best)} <em>(${shapeText(LAB.sel, best)})</em>` : ' → <em>cette note sort du manche, choisis une note plus ' + (LAB.dir === 'up' ? 'grave' : 'aiguë') + '.</em>'}</p>
+    ${t.pos.length > 1 ? `<p class="lab-alt">Autres positions de ce ${noteName(t.b)} : ${t.pos.slice(1).map(where).join(' · ')}</p>` : ''}
+    <div class="lab-actions">
+      <button class="btn primary" id="labplay">▶ Rejouer</button>
+      <button class="btn" id="labtog">⇅ Ensemble</button>
+    </div>
+    <p class="lab-hint">${hintHTML(LAB.key, Math.min(t.a, t.b))}</p>`;
+  $('#labplay').addEventListener('click', () => labPlay(false));
+  $('#labtog').addEventListener('click', () => labPlay(true));
+  bindTunes(info);
+  if (play) labPlay(false);
 }
 
 /* ---------- Clavier ---------- */

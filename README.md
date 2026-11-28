@@ -10,6 +10,8 @@ avec de vrais sons de guitare électrique en son clair. Progression par niveaux,
 2. **Couleurs d'accords** : majeur, mineur, sus2/sus4, diminué, augmenté, 7, maj7, m7 (voicings barrés réels).
 3. **Fonctions** : cadence I–IV–V–I puis reconnaissance du degré (I, ii, iii, IV, V, vi).
 
+**Atelier du manche** : choisis un intervalle, touche une case du manche, et vois/entends la note et son intervalle (avec toutes les positions possibles).
+
 Raccourcis : `Espace` réécouter, `1`–`9` répondre, `Entrée` continuer, `Échap` quitter.
 
 ## Technique
