@@ -7,7 +7,7 @@
    ========================================================= */
 
 const QSYM  = { maj: '', min: 'm', dom7: '7', maj7: 'maj7', m7: 'm7', dim: '°' };
-const QNASH = { maj: '', min: '-', dom7: '7', maj7: 'Δ7', m7: '-7', dim: '°' };
+const QNASH = { maj: '', min: '-', dom7: '⁷', maj7: 'Δ⁷', m7: '-⁷', dim: '°' };
 const chd = (roman, off, step, q) => ({ roman, off, step, q });
 
 function chordRootMidi(keyIdx, c) { return fitRoot(40 + mod12(KEYS[keyIdx][1] + c.off - 40)); }
@@ -37,6 +37,7 @@ const GROOVES = {
   ballad:   { chord: E8.map(s => [s, 'A']), bass: [[0, 'R'], [10, '5']], drums: { k: [0, 10], s: [8], h: [0, 4, 8, 12] } },
   folk:     { chord: [[0, 'D'], [4, 'd'], [6, 'u'], [8, 'd'], [10, 'u'], [12, 'D'], [14, 'u']], bass: [[0, 'R'], [8, '5']], drums: { k: [0, 8], s: [4, 12], h: E8 } },
   reggae:   { chord: [[4, 'c'], [12, 'c']], bass: [[0, 'R'], [6, '5'], [10, 'R'], [14, '3']], drums: { k: [8], x: [8], h: E8 } },
+  bossa:    { chord: [[0, 'b'], [3, 'b'], [6, 'b'], [10, 'b'], [13, 'b']], bass: [[0, 'R'], [6, '5'], [8, '5']], drums: { x: [0, 6, 12], h: E8, k: [0, 6, 8, 14] } },
   flamenco: { chord: [[0, 'D'], [3, 'u'], [4, 'd'], [8, 'D'], [11, 'u'], [12, 'd']], bass: [[0, 'R'], [8, '5']], drums: { x: [4, 12] } },
 };
 
@@ -46,12 +47,18 @@ const I7 = chd('I7', 0, 0, 'dom7'), IV7 = chd('IV7', 5, 3, 'dom7'), V7 = chd('V7
 const ii7 = chd('ii7', 2, 1, 'm7'), Imaj7 = chd('IΔ7', 0, 0, 'maj7'), vi7 = chd('vi7', 9, 5, 'm7');
 const bVII = chd('♭VII', 10, 6, 'maj'), bVI = chd('♭VI', 8, 5, 'maj'), bIII = chd('♭III', 3, 2, 'maj');
 const im = chd('i', 0, 0, 'min'), im7 = chd('i7', 0, 0, 'm7');
+const ivm7 = chd('iv7', 5, 3, 'm7'), bVI7 = chd('♭VI7', 8, 5, 'dom7');
+const II7 = chd('II7', 2, 1, 'dom7'), bII7 = chd('♭II7', 1, 1, 'dom7');
 
 const PROGS = [
   { id: 'blues', style: 'Blues', name: 'Blues 12 mesures', key: 9, bpm: 92, groove: 'shuffle', scales: ['blues', 'pmin', 'mix', 'pmajb'],
     chords: [I7, I7, I7, I7, IV7, IV7, I7, I7, V7, IV7, I7, V7],
     desc: 'La grille fondatrice : trois accords de septième sur 12 mesures, en rythme shuffle (ternaire).',
     why: 'Tous les accords sont des 7 de dominante, d’où la couleur « crade » du blues. La penta mineure jouée sur des accords majeurs crée la fameuse tension bluesy.' },
+  { id: 'mblues', style: 'Blues', name: 'Blues mineur', key: 9, bpm: 76, groove: 'shuffle', scales: ['pmin', 'blues', 'min', 'dor'],
+    chords: [im7, im7, im7, im7, ivm7, ivm7, im7, im7, bVI7, V7, im7, V7],
+    desc: 'Le blues en mineur, plus sombre et plus lent : la grille de « The Thrill Is Gone ».',
+    why: 'Mêmes 12 mesures que le blues majeur, mais i et iv sont mineurs. Le ♭VI7 → V7 de la fin crée une descente chromatique dramatique qui ramène sur i.' },
   { id: 'rock', style: 'Rock', name: 'I – IV – V', key: 4, bpm: 126, groove: 'rock', scales: ['pmin', 'pmaj', 'mix'],
     chords: [I, IV, V, IV],
     desc: 'Les trois accords majeurs de la tonalité : la base de milliers de morceaux de rock’n’roll.',
@@ -76,6 +83,10 @@ const PROGS = [
     chords: [Imaj7, vi7, ii7, V7],
     desc: 'Le « turnaround » : la formule qui fait tourner une grille en boucle.',
     why: 'Après le I, on descend le cycle des quintes : vi → ii → V → I. Chaque accord prépare le suivant.' },
+  { id: 'bossa', style: 'Bossa nova', name: 'IΔ7 – II7 – ii7 – ♭II7', key: 5, bpm: 130, groove: 'bossa', scales: ['maj', 'lyd', 'mix'],
+    chords: [Imaj7, Imaj7, II7, II7, ii7, bII7, Imaj7, bII7],
+    desc: 'L’harmonie typique de la bossa nova (celle de « The Girl from Ipanema »), sur le balancement syncopé guitare + rim.',
+    why: 'Le II7 est la « dominante de la dominante » (il veut aller vers V). Le ♭II7 remplace le V7 : c’est la substitution tritonique, qui fait glisser la basse d’un demi-ton vers la tonique.' },
   { id: 'country', style: 'Country / Folk', name: 'I – IV – I – V', key: 7, bpm: 112, groove: 'folk', scales: ['pmaj', 'maj'],
     chords: [I, IV, I, V],
     desc: 'Le « boom-chick » country : basse alternée fondamentale/quinte et accords francs.',
@@ -189,6 +200,7 @@ const PB = {
       else if (type === 'u') Amp.strum([...notes].reverse().slice(0, 4), t, sd * 1.2, 0.01, 0.28);
       else if (type === 'p') Amp.strum(notes.slice(0, 3), t, sd * 1.4, 0.006, 0.4);
       else if (type === 'c') Amp.strum(notes.slice(-4), t, sd * 0.7, 0.006, 0.34);
+      else if (type === 'b') Amp.strum(notes.slice(-4), t, sd * 1.8, 0.004, 0.3);
       else if (type === 'A') { const order = [0, 2, 3, 4, 5, 4, 3, 2]; Amp.note(notes[order[this.arp++ % 8] % notes.length], t, sd * 4, 0.5); }
     }
     if (this.bass) for (const [st, deg] of G.bass) {
@@ -475,7 +487,7 @@ function renderNash() {
       <dl>
         <dt><span class="nn">6-</span> ou <span class="nn">6m</span></dt><dd>Accord <b>mineur</b> (ici sur le 6e degré). En Do : La mineur.</dd>
         <dt><span class="nn">5⁷</span></dt><dd>Accord de <b>septième de dominante</b>. En Do : Sol7.</dd>
-        <dt><span class="nn">1Δ7</span> · <span class="nn">2-7</span> · <span class="nn">7°</span></dt><dd>Majeur 7, mineur 7, diminué : on ajoute la couleur au chiffre.</dd>
+        <dt><span class="nn">1Δ⁷</span> · <span class="nn">2-⁷</span> · <span class="nn">7°</span></dt><dd>Majeur 7, mineur 7, diminué : on ajoute la couleur au chiffre.</dd>
         <dt><span class="nn">♭7</span> · <span class="nn">♭3</span></dt><dd>Accord bâti sur un degré <b>abaissé</b>, emprunté à une autre gamme. En Do : ♭7 = Si♭.</dd>
         <dt><span class="nn">1/3</span></dt><dd>Accord de 1 avec la <b>3 à la basse</b> (renversement). En Do : Do/Mi.</dd>
         <dt><span class="nn"><u>1 4</u></span></dt><dd>Deux chiffres <b>soulignés</b> (ou entre parenthèses) se partagent la mesure, 2 temps chacun. Sinon, <b>un chiffre = une mesure</b>.</dd>

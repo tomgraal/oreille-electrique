@@ -12,7 +12,7 @@ avec de vrais sons de guitare électrique en son clair. Progression par niveaux,
 
 **Atelier du manche** : intervalles (touche une case, vois et entends l'intervalle) et gammes (pentatoniques, blues, majeure, mineures, modes) par tonalité et par position, jouables en montée/descente.
 
-**Harmonie** : cycle des quintes interactif, 12 progressions par style (blues, rock, pop, jazz, funk, flamenco, reggae…) avec playbacks en boucle (batterie + basse) et la gamme à improviser sur le manche, et le système Nashville expliqué avec une démo transposable.
+**Harmonie** : cycle des quintes interactif, 14 progressions par style (blues majeur et mineur, bossa nova, rock, pop, jazz, funk, flamenco, reggae…) avec playbacks en boucle (batterie + basse) et la gamme à improviser sur le manche, et le système Nashville expliqué avec une démo transposable.
 
 **Mode piano** : bouton 🎸/🎹 pour remplacer la guitare par un piano à queue (sons FluidR3, MIT) et le manche par un clavier de 4 octaves, partout dans l'appli.
 
