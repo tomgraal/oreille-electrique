@@ -271,3 +271,10 @@ footer.credits button { background: none; border: 0; color: var(--dim); text-dec
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.tune-btn {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; vertical-align: middle;
+  font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 99px;
+  border: 1px solid var(--orange); background: transparent; color: var(--orange2);
+}
+.tune-btn:hover { background: var(--orange); color: #1b1209; }

@@ -14,15 +14,25 @@ const noteName = m => NOTES[((m % 12) + 12) % 12];
 /* ---------- Matière musicale ---------- */
 
 const INTERVALS = {
-  m2: { s: 1,  name: 'Seconde mineure', short: '2m', hint: 'Les Dents de la mer' },
-  M2: { s: 2,  name: 'Seconde majeure', short: '2M', hint: 'Frère Jacques (« Frè-re »)' },
-  m3: { s: 3,  name: 'Tierce mineure',  short: '3m', hint: 'Smoke on the Water (les 2 premières notes)' },
-  M3: { s: 4,  name: 'Tierce majeure',  short: '3M', hint: 'When the Saints Go Marching In' },
-  P4: { s: 5,  name: 'Quarte juste',    short: '4J', hint: 'La Marseillaise (« Al-lons »)' },
+  // tune : début d'un air du domaine public, en [demi-tons depuis la 1re note de l'intervalle, durée en temps]
+  // also : référence célèbre mais protégée, seulement citée
+  m2: { s: 1,  name: 'Seconde mineure', short: '2m', hint: 'L’Ode à la joie (« Mi-Mi-Fa »)', also: 'Les Dents de la mer',
+        tune: { beat: 0.42, n: [[0,1],[0,1],[1,1],[3,1],[3,1],[1,1],[0,1],[-2,2]] } },
+  M2: { s: 2,  name: 'Seconde majeure', short: '2M', hint: 'Frère Jacques (« Frè-re »)',
+        tune: { beat: 0.42, n: [[0,1],[2,1],[4,1],[0,1],[0,1],[2,1],[4,1],[0,2]] } },
+  m3: { s: 3,  name: 'Tierce mineure',  short: '3m', hint: 'Greensleeves', also: 'Smoke on the Water',
+        tune: { beat: 0.3, n: [[0,1],[3,2],[5,1],[7,1.5],[8,0.5],[7,1],[5,2]] } },
+  M3: { s: 4,  name: 'Tierce majeure',  short: '3M', hint: 'When the Saints Go Marching In',
+        tune: { beat: 0.36, n: [[0,1],[4,1],[5,1],[7,4]] } },
+  P4: { s: 5,  name: 'Quarte juste',    short: '4J', hint: 'La Marseillaise (« Allons en-fants »)',
+        tune: { beat: 0.5, n: [[0,0.75],[0,0.25],[0,1],[5,1],[5,1],[7,1],[7,1],[12,1.5],[9,0.5],[5,2]] } },
   TT: { s: 6,  name: 'Triton',          short: '4+', hint: 'Le générique des Simpson' },
-  P5: { s: 7,  name: 'Quinte juste',    short: '5J', hint: 'Star Wars (le thème principal)' },
-  m6: { s: 8,  name: 'Sixte mineure',   short: '6m', hint: 'Love Story (« Where do I begin »)' },
-  M6: { s: 9,  name: 'Sixte majeure',   short: '6M', hint: 'My Bonnie Lies Over the Ocean' },
+  P5: { s: 7,  name: 'Quinte juste',    short: '5J', hint: 'Ah ! vous dirai-je, maman', also: 'Star Wars',
+        tune: { beat: 0.42, n: [[0,1],[0,1],[7,1],[7,1],[9,1],[9,1],[7,2]] } },
+  m6: { s: 8,  name: 'Sixte mineure',   short: '6m', hint: 'The Entertainer (« Mi → Do »)', also: 'Love Story',
+        tune: { beat: 0.3, n: [[-2,1],[-1,1],[0,1],[8,2],[0,1],[8,2],[0,1],[8,4]] } },
+  M6: { s: 9,  name: 'Sixte majeure',   short: '6M', hint: 'My Bonnie Lies Over the Ocean',
+        tune: { beat: 0.4, n: [[0,1],[9,1.5],[7,0.5],[5,1],[7,1],[5,1],[2,1],[0,1],[-3,2]] } },
   m7: { s: 10, name: 'Septième mineure', short: '7m', hint: 'Star Trek (thème original)' },
   M7: { s: 11, name: 'Septième majeure', short: '7M', hint: 'Take On Me (le saut du refrain)' },
   P8: { s: 12, name: 'Octave',          short: '8J', hint: 'Somewhere Over the Rainbow' },
@@ -299,6 +309,27 @@ function playQ(q, key = q.key, context = true) {
   return at - t + 2.2;
 }
 
+// Joue le début de l'air associé, en partant de la note grave de l'intervalle
+function playTune(key, root) {
+  const tune = INTERVALS[key].tune; if (!tune) return 0;
+  Amp.resume(); Amp.stopAll();
+  let t = Amp.now + 0.05;
+  for (const [off, d] of tune.n) { Amp.note(root + off, t, d * tune.beat * 0.95 + 0.25, 0.75); t += d * tune.beat; }
+  return t - Amp.now + 0.6;
+}
+
+function hintHTML(key, root) {
+  const I = INTERVALS[key];
+  return `Astuce : « ${I.hint} »${I.also ? ` <em>(ou : ${I.also})</em>` : ''}` +
+    (I.tune ? ` <button class="tune-btn" data-tune="${key}" data-root="${root}">▶ Écouter l’air</button>` : '');
+}
+function bindTunes(el) {
+  $$('[data-tune]', el).forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    playing(playTune(b.dataset.tune, +b.dataset.root));
+  }));
+}
+
 function optionsFor(level) {
   const type = level.world.type;
   let keys = [...level.set];
@@ -518,6 +549,11 @@ function onOption(key) {
     G.preview.key = key;
     if (G.preview.type === 'interval' && G.level.dir === 'mix') G.preview.dir = 'up';
     playQ(G.preview, key);
+    if (G.preview.type === 'interval') {
+      const p = $('#prompt');
+      p.innerHTML = `<b>${INTERVALS[key].name}</b> · ${G.preview.dir === 'down' ? `Astuce (en montant) : « ${INTERVALS[key].hint} »` : hintHTML(key, G.preview.anchor)}`;
+      bindTunes(p);
+    }
     return;
   }
   if (G.phase !== 'play') return;
@@ -559,6 +595,7 @@ function answer(key) {
   const [title, detail] = explain(q, ok);
   $('#fbtitle').textContent = title;
   $('#fbdetail').innerHTML = detail;
+  bindTunes($('#fbdetail'));
   $('#next').textContent = G.hearts <= 0 ? 'Voir le résultat' : (G.q + 1 >= G.total ? 'Terminer' : 'Continuer');
   $('#feedback').className = `feedback show ${ok ? 'ok' : 'ko'}`;
   G.phase = 'play';
@@ -571,7 +608,7 @@ function explain(q, ok) {
   if (q.type === 'interval') {
     const I = INTERVALS[q.key], [a, b] = intervalNotes(q, q.key);
     const head = ok ? `${pick(PRAISE)} ${I.name}` : `C’était : ${I.name}`;
-    const hint = q.dir === 'up' || q.dir === 'harm' ? ` · Astuce : « ${I.hint} »` : '';
+    const hint = q.dir === 'down' ? '' : ` · ${hintHTML(q.key, a)}`;
     return [head, `${noteName(a)} → ${noteName(b)}${hint}${compare}`];
   }
   if (q.type === 'chord') {
