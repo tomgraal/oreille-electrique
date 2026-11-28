@@ -408,7 +408,7 @@ function renderHome() {
         <img src="icon.svg" alt="">
         <div><h1>L'Oreille <span>Électrique</span></h1><p>Entraîne ton oreille, un accord à la fois.</p></div>
       </div>
-      ${UNLOCK_ALL ? '<span class="badge">Mode test</span>' : ''}
+      ${UNLOCK_ALL ? '<span class="badge test-badge">🔓 Mode test</span>' : ''}
     </header>
     <div class="stats">
       <div class="stat">
