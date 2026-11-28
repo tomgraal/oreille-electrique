@@ -171,14 +171,34 @@ const levelUnlocked = l => UNLOCK_ALL || (worldUnlocked(l.world) && (l.n === 0 |
 
 /* ---------- Moteur audio : guitare électrique en son clair ---------- */
 
+const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 const LOW = 40, HIGH = 84; // échantillons Mi2 → Do6
 
 const Amp = {
   ctx: null, buffers: {}, voices: new Set(),
 
+  // iOS : à appeler pendant le toucher. Fait passer la session audio en mode « lecture »
+  // (sinon l'interrupteur silencieux de l'iPhone coupe tout) et réveille le contexte audio.
+  wake() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* non géré */ }
+    if (!this.keepAlive) {
+      const a = this.keepAlive = document.createElement('audio');
+      a.src = SILENT_WAV; a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+      a.preload = 'auto';
+    }
+    if (this.keepAlive.paused) { const p = this.keepAlive.play(); if (p && p.catch) p.catch(() => {}); }
+    if (this.ctx && this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    if (this.ctx && !this.primed) { // un échantillon muet pour « déverrouiller » WebKit
+      const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource();
+      s.buffer = b; s.connect(this.ctx.destination); s.start(0); this.primed = true;
+    }
+  },
+
   async init(onProgress) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    const c = this.ctx = new AC();
+    if (this.ready) return;
+    const c = this.ctx = this.ctx || new AC();
+    this.wake();
     this.out = c.createGain(); this.out.gain.value = 0.9;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
@@ -201,6 +221,7 @@ const Amp = {
       this.buffers[m] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
       onProgress(++done / midis.length);
     }));
+    this.ready = true;
   },
 
   impulse(seconds, decay) {
@@ -214,7 +235,7 @@ const Amp = {
   },
 
   get now() { return this.ctx.currentTime; },
-  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); },
+  resume() { this.wake(); },
 
   note(midi, when = 0, dur = 2.4, vel = 0.8) {
     const c = this.ctx, t = Math.max(when, c.currentTime);
@@ -724,6 +745,9 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- Démarrage ---------- */
+
+['touchend', 'pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (Amp.ctx) Amp.wake(); }, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Amp.ctx) Amp.wake(); });
 
 $('#plug').addEventListener('click', async () => {
   $('#plug').hidden = true;
