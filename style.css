@@ -377,3 +377,5 @@ footer.credits button { background: none; border: 0; color: var(--dim); text-dec
 #neck .sdot circle { transition: transform .12s; transform-box: fill-box; transform-origin: center; }
 #neck .sdot.lit circle { transform: scale(1.3); filter: drop-shadow(0 0 8px var(--orange)); }
 #neck .sdot.lit.scale circle { fill: var(--orange2); }
+.seg button[data-pos] small { font-size: .65rem; margin-left: 2px; opacity: .7; font-weight: 700; }
+.lab-tools .seg { flex-wrap: wrap; }

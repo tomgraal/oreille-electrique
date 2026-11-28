@@ -929,18 +929,22 @@ function updateLab(play) {
 /* ---------- Gammes ---------- */
 
 // steps = degré diatonique (0 = 1, 2 = 3…) pour écrire les notes correctement ; extra = notes ajoutées à une boîte penta
+const MAJP = { iv: [0, 2, 4, 7, 9], st: [0, 1, 2, 4, 5] };    // penta majeure
+const MINP = { iv: [0, 3, 5, 7, 10], st: [0, 2, 3, 4, 6] };   // penta mineure
+const HMINP = { iv: [0, 3, 5, 7, 11], st: [0, 2, 3, 4, 6] };  // squelette de la mineure harmonique
+const CAGED_SHAPES = ['E', 'D', 'C', 'A', 'G'];             // forme d'accord de chaque position, en montant
 const SCALES = {
   pmin:  { name: 'Pentatonique mineure', group: 'Pentatoniques', iv: [0, 3, 5, 7, 10], st: [0, 2, 3, 4, 6], desc: 'Le pain quotidien du rock et du blues.' },
   blues: { name: 'Blues (penta mineure + ♭5)', group: 'Pentatoniques', iv: [0, 3, 5, 6, 7, 10], st: [0, 2, 3, 4, 4, 6], base: 'pmin', blue: [6], desc: 'La penta mineure avec la blue note (♭5) qui grince.' },
   pmaj:  { name: 'Pentatonique majeure', group: 'Pentatoniques', iv: [0, 2, 4, 7, 9], st: [0, 1, 2, 4, 5], desc: 'Country, pop, soul : lumineuse et sans tension.' },
   pmajb: { name: 'Penta majeure + ♭3', group: 'Pentatoniques', iv: [0, 2, 3, 4, 7, 9], st: [0, 1, 2, 2, 4, 5], base: 'pmaj', blue: [3], desc: 'La penta majeure avec sa blue note (♭3) : le son B.B. King.' },
-  maj:   { name: 'Majeure (ionien)', group: 'Gammes', iv: [0, 2, 4, 5, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Do ré mi fa sol la si : la référence.' },
-  min:   { name: 'Mineure naturelle (éolien)', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Sombre et mélancolique.' },
-  hmin:  { name: 'Mineure harmonique', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'La sensible apporte une couleur orientale, néoclassique.' },
-  dor:   { name: 'Dorien', group: 'Modes', iv: [0, 2, 3, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Mineur avec une 6te majeure : funk, jazz, Santana.' },
-  phr:   { name: 'Phrygien', group: 'Modes', iv: [0, 1, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'La ♭2 sonne espagnol, flamenco, metal.' },
-  lyd:   { name: 'Lydien', group: 'Modes', iv: [0, 2, 4, 6, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Majeur avec une ♯4 : rêveur, musique de film.' },
-  mix:   { name: 'Mixolydien', group: 'Modes', iv: [0, 2, 4, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], desc: 'Majeur avec une ♭7 : rock, blues-rock, funk.' },
+  maj:   { name: 'Majeure (ionien)', group: 'Gammes', iv: [0, 2, 4, 5, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], caged: MAJP, desc: 'Do ré mi fa sol la si : la référence.' },
+  min:   { name: 'Mineure naturelle (éolien)', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], caged: MINP, desc: 'Sombre et mélancolique.' },
+  hmin:  { name: 'Mineure harmonique', group: 'Gammes', iv: [0, 2, 3, 5, 7, 8, 11], st: [0, 1, 2, 3, 4, 5, 6], caged: HMINP, desc: 'La sensible apporte une couleur orientale, néoclassique.' },
+  dor:   { name: 'Dorien', group: 'Modes', iv: [0, 2, 3, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], caged: MINP, desc: 'Mineur avec une 6te majeure : funk, jazz, Santana.' },
+  phr:   { name: 'Phrygien', group: 'Modes', iv: [0, 1, 3, 5, 7, 8, 10], st: [0, 1, 2, 3, 4, 5, 6], caged: MINP, desc: 'La ♭2 sonne espagnol, flamenco, metal.' },
+  lyd:   { name: 'Lydien', group: 'Modes', iv: [0, 2, 4, 6, 7, 9, 11], st: [0, 1, 2, 3, 4, 5, 6], caged: MAJP, desc: 'Majeur avec une ♯4 : rêveur, musique de film.' },
+  mix:   { name: 'Mixolydien', group: 'Modes', iv: [0, 2, 4, 5, 7, 9, 10], st: [0, 1, 2, 3, 4, 5, 6], caged: MAJP, desc: 'Majeur avec une ♭7 : rock, blues-rock, funk.' },
 };
 const KEYS = [ // [nom, classe de hauteur, lettre]
   ['Do', 0, 0], ['Ré♭', 1, 1], ['Ré', 2, 1], ['Mi♭', 3, 2], ['Mi', 4, 2], ['Fa', 5, 3],
@@ -949,7 +953,7 @@ const KEYS = [ // [nom, classe de hauteur, lettre]
 const LETTERS = ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
 const NATURAL = [0, 2, 4, 5, 7, 9, 11];
 const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
-const SC = { scale: 'pmin', key: 9, pos: 1, label: 'note', all: true, speed: 1 };
+const SC = { scale: 'pmin', key: 9, pos: 1, label: 'note', all: true, speed: 1, system: '3nps' };
 const SPEEDS = [['Lent', 0.5], ['Moyen', 0.32], ['Rapide', 0.2]];
 
 const mod12 = n => ((n % 12) + 12) % 12;
@@ -963,11 +967,13 @@ function degreeLabel(iv, st) {
   let acc = iv - NATURAL[st]; if (acc > 6) acc -= 12;
   return (acc < 0 ? '♭'.repeat(-acc) : '♯'.repeat(Math.max(acc, 0))) + (st + 1);
 }
-const positionsOf = sc => SCALES[SCALES[sc].base || sc].iv.length;
+const isCaged = sc => SC.system === 'caged' && !!SCALES[sc].caged;
+const positionsOf = sc => isCaged(sc) ? 5 : SCALES[SCALES[sc].base || sc].iv.length;
 
 // Calcule les notes d'une position : boîte à 2 notes/corde (penta) ou 3 notes/corde (7 notes)
 function scalePosition() {
-  const S = SCALES[SC.scale], B = SCALES[S.base || SC.scale];
+  const S = SCALES[SC.scale], caged = isCaged(SC.scale);
+  const B = caged ? S.caged : SCALES[S.base || SC.scale];
   const keyPc = KEYS[SC.key][1], n = B.iv.length, nps = n === 5 ? 2 : 3;
   const startIv = B.iv[SC.pos - 1];
   let p0 = 40 + mod12(keyPc + startIv - 40);            // plus grave sur la corde de Mi grave (case 0 à 11)
@@ -978,6 +984,28 @@ function scalePosition() {
     notes.push({ s, f: pitch - TUNING[s], m: pitch, iv, st: B.st[k % n] });
     const nextIv = B.iv[(k + 1) % n] + (k % n === n - 1 ? 12 : 0);
     pitch += nextIv - iv; k++;
+  }
+  if (Math.min(...notes.map(n => n.f)) < 0) notes.forEach(n => { n.f += 12; n.m += 12; }); // sous le sillet : une octave plus haut
+  // CAGED : boîte penta + les 2 notes manquantes, placées dans l'empan de la boîte
+  if (caged) {
+    const box = [...notes].sort((a, b) => a.m - b.m);
+    const lo = Math.min(...box.map(n => n.f)), hi = Math.max(...box.map(n => n.f));
+    const minM = box[0].m, maxM = box[box.length - 1].m;
+    const taken = new Set(box.map(n => n.s + ':' + n.f));
+    S.iv.forEach((iv, idx) => {
+      if (B.iv.includes(iv)) return;
+      for (let m = minM - 3; m <= maxM + 3; m++) {
+        if (mod12(m - keyPc) !== iv) continue;
+        const below = [...box].reverse().find(n => n.m < m) || box[0];
+        const strings = [0, 1, 2, 3, 4, 5].sort((a, b) => Math.abs(a - below.s) - Math.abs(b - below.s) || b - a);
+        const place = (slack) => strings.find(st => { const f = m - TUNING[st]; return f >= lo - slack && f <= hi + slack && !taken.has(st + ':' + f); });
+        let st = place(0);
+        if (st === undefined && m >= minM && m <= maxM) st = place(1);
+        if (st === undefined) continue;
+        taken.add(st + ':' + (m - TUNING[st]));
+        notes.push({ s: st, f: m - TUNING[st], m, iv, st: S.st[idx] });
+      }
+    });
   }
   // blue notes : sur la même corde que la note de la gamme juste en dessous (4 → ♭5, 2 → ♭3)
   if (S.blue) for (const bIv of S.blue) {
@@ -1006,8 +1034,12 @@ function scaleControlsHTML() {
     <div class="lab-tools">
       <div class="seg" role="group" aria-label="Position" id="scpos">
         <span class="seg-label">Position</span>
-        ${Array.from({ length: positionsOf(SC.scale) }, (_, i) => `<button data-pos="${i + 1}" class="${SC.pos === i + 1 ? 'on' : ''}">${i + 1}</button>`).join('')}
+        ${Array.from({ length: positionsOf(SC.scale) }, (_, i) => `<button data-pos="${i + 1}" class="${SC.pos === i + 1 ? 'on' : ''}" title="${isCaged(SC.scale) ? 'Forme de ' + CAGED_SHAPES[i] : ''}">${i + 1}${isCaged(SC.scale) ? `<small>${CAGED_SHAPES[i]}</small>` : ''}</button>`).join('')}
       </div>
+      ${SCALES[SC.scale].caged ? `<div class="seg" role="group" aria-label="Système">
+        <button data-system="3nps" class="${SC.system === '3nps' ? 'on' : ''}">3 notes/corde</button>
+        <button data-system="caged" class="${SC.system === 'caged' ? 'on' : ''}">CAGED</button>
+      </div>` : ''}
       <div class="sc-opts">
         <div class="seg" role="group" aria-label="Étiquettes">
           <button data-label="note" class="${SC.label === 'note' ? 'on' : ''}">Notes</button>
@@ -1025,6 +1057,12 @@ function bindScaleControls() {
     renderLab();
   });
   $('#sckey').addEventListener('change', e => { SC.key = +e.target.value; updateScale(); });
+  $$('[data-system]').forEach(b => b.addEventListener('click', () => {
+    if (SC.system === b.dataset.system) return;
+    SC.system = b.dataset.system;
+    if (SC.pos > positionsOf(SC.scale)) SC.pos = 1;
+    Amp.stopAll(); renderLab();
+  }));
   $$('[data-pos]').forEach(b => b.addEventListener('click', () => {
     SC.pos = +b.dataset.pos;
     $$('[data-pos]').forEach(x => x.classList.toggle('on', x === b));
@@ -1105,7 +1143,7 @@ function updateScale() {
   }).join(' – ');
   const names = S.iv.map((iv, i) => spell(SC.key, iv, S.st[i])).join(' ');
   $('#labinfo').innerHTML = `
-    <div class="lab-notes"><span class="pill root">${KEYS[SC.key][0]}</span><span class="sc-title">${S.name}</span><span class="badge">Position ${SC.pos} · cases ${lo} à ${hi}</span></div>
+    <div class="lab-notes"><span class="pill root">${KEYS[SC.key][0]}</span><span class="sc-title">${S.name}</span><span class="badge">${isCaged(SC.scale) ? `CAGED · forme de ${CAGED_SHAPES[SC.pos - 1]}` : SCALES[SC.scale].caged ? '3 notes/corde · position ' + SC.pos : 'Position ' + SC.pos} · cases ${lo} à ${hi}</span></div>
     <p class="lab-where">${S.desc}</p>
     <p class="lab-alt">Formule : <b>${formula}</b> · Notes : <b>${names}</b></p>
     <div class="lab-actions">
