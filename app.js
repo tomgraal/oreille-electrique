@@ -541,7 +541,7 @@ function nextQuestion() {
   $('#kbdhint').hidden = false;
   const q = G.current;
   const dir = $('#dir');
-  if (q.type === 'interval') { dir.hidden = false; dir.textContent = DIR_LABEL[q.dir]; } else dir.hidden = true;
+  if (q.type === 'interval' && G.level.dir === 'mix') { dir.hidden = false; dir.textContent = DIR_LABEL[q.dir]; } else dir.hidden = true;
   $('#prompt').textContent = q.type === 'interval' ? 'Quel intervalle entends-tu ?' : q.type === 'chord' ? 'Quelle couleur d’accord ?' : 'Quel degré joue après la cadence ?';
   $$('#options .opt').forEach(b => { b.className = 'opt'; });
   updateBar();
