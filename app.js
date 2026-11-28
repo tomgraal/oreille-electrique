@@ -164,8 +164,10 @@ function rankFor(xp) {
   return { ...cur, next, pct, index: i };
 }
 const starsOf = id => state.stars[id] || 0;
-const worldUnlocked = w => !w.req || starsOf(w.req) > 0;
-const levelUnlocked = l => worldUnlocked(l.world) && (l.n === 0 || starsOf(l.world.levels[l.n - 1].id) > 0);
+// Mode test : ajouter ?tout à l'adresse pour ouvrir tous les niveaux (sans toucher à la progression)
+const UNLOCK_ALL = new URLSearchParams(location.search).has('tout');
+const worldUnlocked = w => UNLOCK_ALL || !w.req || starsOf(w.req) > 0;
+const levelUnlocked = l => UNLOCK_ALL || (worldUnlocked(l.world) && (l.n === 0 || starsOf(l.world.levels[l.n - 1].id) > 0));
 
 /* ---------- Moteur audio : guitare électrique en son clair ---------- */
 
@@ -406,6 +408,7 @@ function renderHome() {
         <img src="icon.svg" alt="">
         <div><h1>L'Oreille <span>Électrique</span></h1><p>Entraîne ton oreille, un accord à la fois.</p></div>
       </div>
+      ${UNLOCK_ALL ? '<span class="badge">Mode test</span>' : ''}
     </header>
     <div class="stats">
       <div class="stat">
