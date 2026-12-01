@@ -24,3 +24,7 @@ Page statique (HTML/CSS/JS, aucune compilation), Web Audio API. La progression e
 ## Crédits
 Échantillons « Electric Guitar (clean) » et « Acoustic Grand Piano » du soundfont FluidR3 GM (Frank Wen, licence MIT),
 convertis par [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (Benjamin Gleitzman).
+
+## Note
+
+Ce projet a été développé avec l'aide d'un agent IA (LLM).
